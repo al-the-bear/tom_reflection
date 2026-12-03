@@ -7,7 +7,7 @@
 # variable-prefix: reflectionGen -> generated class ReflectionGenVersionInfo.
 
 project_id: RFLG
-name: reflectgen
+natures: [tom-framework]
 description: >-
   Reflection code generator.
 license: BSD-3-Clause

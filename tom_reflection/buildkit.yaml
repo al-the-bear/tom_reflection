@@ -2,7 +2,7 @@
 # buildkit configuration of tom_reflection
 
 project_id: RFL
-name: reflection
+natures: [tom-framework]
 description: >-
   Runtime reflection library.
 license: BSD-3-Clause

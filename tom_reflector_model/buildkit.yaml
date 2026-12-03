@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
 # buildkit configuration of tom_reflector_model
 
-project_id: ANAM
-name: analyzer-model
+project_id: RTFRMDL
+natures: [tom-framework]
 description: >-
   Analyzer data models.
 license: BSD-3-Clause

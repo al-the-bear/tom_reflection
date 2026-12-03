@@ -2,7 +2,6 @@
 # buildkit configuration of tom_reflection_test
 
 project_id: RFLT
-name: reflect-test
 description: >-
   Reflection test project.
 license: BSD-3-Clause
