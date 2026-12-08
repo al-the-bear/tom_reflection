@@ -117,10 +117,11 @@ the control.
 ### Cost
 
 A check is a full generation run, because comparing against what the generator
-*would* emit means actually running it: from about 25 s for a small Dart package
-to two to five minutes for a Flutter application's seed with several hundred
-reflected classes (`--timings` shows where the time goes). That cost is the
-reason this is a deliberate step rather than something on every save.
+*would* emit means actually running it: about 15 s for a tom_core sample's seed
+with several hundred reflected classes, most of it the analysis of the entry
+point and the formatting of the output (`--timings` shows where the time goes).
+That cost is the reason this is a deliberate step rather than something on every
+save.
 
 ### Reading a failure
 
@@ -226,13 +227,28 @@ The report has three parts:
 Phase                                       Calls  Self s  Self %  Inclusive s
 ------------------------------------------  -----  ------  ------  -----------
 ...
-resolved-library lookup                     17262   65.86  34.5 %        65.86
-declaration-AST lookup                      21136  110.27  57.7 %       110.27
+entry-point resolution                          1    7.17  44.5 %         7.17
+...
+resolved-library lookup                       226    1.39   8.6 %         1.39
+declaration-AST lookup                      21136    1.59   9.9 %         1.59
+...
+formatting (DartFormatter)                      1    3.92  24.3 %         3.92
 ...
 Origin                 Classes  Members  Parameters  Type vars  Seconds  ...
-path package               335     2815        3134         41   176.08  ...
-SDK (dart:*, flutter)      417     7601        6146         34     0.34  ...
+path package               335     2815        3134         41     3.10  ...
+SDK (dart:*, flutter)      417     7601        6146         34     0.29  ...
+
+Lookups
+  _getDeclarationAst: 21136 call(s), 201 distinct libraries
+  _getResolvedLibrary: 17262 call(s), 226 distinct libraries
 ```
+
+Each library is resolved once per run. The **Lookups** lines count the
+requests. `resolved-library lookup` counts the resolutions that ran, so its
+calls equal the distinct libraries of `_getResolvedLibrary`.
+`declaration-AST lookup` counts every request: the resolver answers all but the
+first per library from what it resolved before, which is why 21,136 of them
+take 1.6 s.
 
 ## Glob Patterns
 

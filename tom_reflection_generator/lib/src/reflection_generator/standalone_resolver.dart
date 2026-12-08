@@ -10,6 +10,7 @@ library;
 
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
@@ -30,6 +31,24 @@ class StandaloneLibraryResolver implements LibraryResolver {
   final String _projectRoot;
   final String _packageName;
   List<LibraryElement>? _librariesCache;
+
+  /// Resolved libraries by absolute path, for the run this resolver serves.
+  ///
+  /// The generator asks for the AST of one element at a time, and resolving
+  /// the declaring library each time was ~90 % of a generation run: the
+  /// tom_core Flutter sample resolved 201 libraries 21,136 times. A library
+  /// is resolved once now. The futures are kept, not the results, so two
+  /// requests for a library still in flight share one resolution.
+  ///
+  /// Safe for the length of a run: nothing changes a file in this collection,
+  /// so its session, and with it every result, stays valid. A new run creates
+  /// a new resolver, and [dispose] drops the maps.
+  final Map<String, Future<SomeResolvedLibraryResult>> _resolvedByPath = {};
+
+  /// Resolved libraries of other packages, by library identifier; see
+  /// [_resolvedByPath].
+  final Map<String, Future<SomeResolvedLibraryResult>> _resolvedByElement =
+      {};
 
   /// Creates a resolver for the project at [projectRoot].
   ///
@@ -163,6 +182,25 @@ class StandaloneLibraryResolver implements LibraryResolver {
     return p.basename(projectRoot);
   }
 
+  /// The resolved library at [absolutePath], resolved once per run.
+  Future<SomeResolvedLibraryResult> _resolvedLibraryAt(
+    AnalysisContext context,
+    String absolutePath,
+  ) => _resolvedByPath.putIfAbsent(
+    absolutePath,
+    () => context.currentSession.getResolvedLibrary(absolutePath),
+  );
+
+  /// The resolved [library] of another package, resolved once per run.
+  Future<SomeResolvedLibraryResult> _resolvedLibraryOf(
+    LibraryElement library,
+  ) => _resolvedByElement.putIfAbsent(
+    library.identifier,
+    () => _collection.contexts.first.currentSession.getResolvedLibraryByElement(
+      library,
+    ),
+  );
+
   @override
   Future<FileId?> fileIdForElement(LibraryElement library) async {
     final uri = library.identifier;
@@ -213,8 +251,7 @@ class StandaloneLibraryResolver implements LibraryResolver {
       // normalized paths are supported"). Normalize to the platform separator.
       final absolutePath = p.normalize(p.join(_projectRoot, fileId.path));
       final context = _collection.contextFor(absolutePath);
-      final result =
-          await context.currentSession.getResolvedLibrary(absolutePath);
+      final result = await _resolvedLibraryAt(context, absolutePath);
       if (result is ResolvedLibraryResult) {
         return result.element;
       }
@@ -254,16 +291,13 @@ class StandaloneLibraryResolver implements LibraryResolver {
       // joined onto a backslash project root are rejected by the analyzer.
       final absolutePath = p.normalize(p.join(_projectRoot, fileId.path));
       final context = _collection.contextFor(absolutePath);
-      final libResult =
-          await context.currentSession.getResolvedLibrary(absolutePath);
+      final libResult = await _resolvedLibraryAt(context, absolutePath);
       if (libResult is ResolvedLibraryResult) {
         result = libResult;
       }
     } else {
       // External library - use URI and getResolvedLibraryByElement
-      final context = _collection.contexts.first;
-      final libResult =
-          await context.currentSession.getResolvedLibraryByElement(library);
+      final libResult = await _resolvedLibraryOf(library);
       if (libResult is ResolvedLibraryResult) {
         result = libResult;
       }
@@ -291,8 +325,7 @@ class StandaloneLibraryResolver implements LibraryResolver {
         seen.add(filePath);
 
         try {
-          final result =
-              await context.currentSession.getResolvedLibrary(filePath);
+          final result = await _resolvedLibraryAt(context, filePath);
           if (result is ResolvedLibraryResult) {
             libs.add(result.element);
           }
@@ -350,8 +383,7 @@ class StandaloneLibraryResolver implements LibraryResolver {
     );
 
     final context = _collection.contextFor(absolutePath);
-    final result =
-        await context.currentSession.getResolvedLibrary(absolutePath);
+    final result = await _resolvedLibraryAt(context, absolutePath);
     if (result is ResolvedLibraryResult) {
       return result.element;
     }
@@ -361,7 +393,9 @@ class StandaloneLibraryResolver implements LibraryResolver {
   /// Disposes resources used by this resolver.
   void dispose() {
     // AnalysisContextCollection doesn't have a dispose method,
-    // but we can clear the cache
+    // but we can clear the caches.
     _librariesCache = null;
+    _resolvedByPath.clear();
+    _resolvedByElement.clear();
   }
 }

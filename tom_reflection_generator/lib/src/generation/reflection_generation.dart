@@ -725,11 +725,27 @@ Future<ReflectionFileOutcome> processReflectionFile(
       return ReflectionFileOutcome.skipped;
     }
 
-    // Check if the file uses reflection.
-    final usesReflection = await timedPhase(
-      TimingPhase.reflectionUseCheck,
-      () => _usesReflection(library, resolver, packageName),
+    // Get only the libraries transitively imported by the entry point
+    // (excludes test files that aren't imported by the entry point).
+    final visibleLibraries = await timedPhase(
+      TimingPhase.visibleLibraries,
+      () => _getTransitiveLibraries(library),
     );
+
+    // Check if the file uses reflection. The libraries the entry point reaches
+    // answer it in the usual case without a cost: they are part of what
+    // [_usesReflection] scans, so finding the package among them is the same
+    // answer. Only when they do not name it does the full scan run — it
+    // resolves every library of the analysis context (about a second for a
+    // tom_core sample, every run).
+    final usesReflection =
+        visibleLibraries.any(
+          (lib) => lib.identifier.contains(packageName),
+        ) ||
+        await timedPhase(
+          TimingPhase.reflectionUseCheck,
+          () => _usesReflection(library, resolver, packageName),
+        );
     if (!usesReflection) {
       if (verbose) {
         print('  Skipped: Does not use @$packageName');
@@ -750,13 +766,6 @@ Future<ReflectionFileOutcome> processReflectionFile(
     final projectPackageName = _getPackageName(projectRoot);
     final inputId = FileId(projectPackageName, relativePath);
     final outputId = inputId.changeExtension(outputExtension);
-
-    // Get only the libraries transitively imported by the entry point
-    // (excludes test files that aren't imported by the entry point).
-    final visibleLibraries = await timedPhase(
-      TimingPhase.visibleLibraries,
-      () => _getTransitiveLibraries(library),
-    );
 
     // Build the mirror library with the specified reflection package name.
     // By default, use capabilities from reflector unless useAllCapabilities set.

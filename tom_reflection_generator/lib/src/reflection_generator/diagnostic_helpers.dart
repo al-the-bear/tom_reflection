@@ -116,16 +116,34 @@ Future<AstNode?> _getDeclarationAst(
 /// Uses the [resolver] to resolve the library from the asset ID of the
 /// given [library], thus avoiding an `InconsistentAnalysisException`
 /// which will be thrown if we use `library.session` directly.
+///
+/// Each library is resolved once per [resolver] (one resolver serves one
+/// run); see [_resolvedLibrariesByResolver].
 Future<ResolvedLibraryResult?> _getResolvedLibrary(
   LibraryElement library,
   LibraryResolver resolver,
 ) {
   countLookup(TimingLookup.resolvedLibrary, library.identifier);
-  return timedPhase(
-    TimingPhase.resolvedLibraryLookup,
-    () => _getResolvedLibraryUntimed(library, resolver),
+  final resolved = _resolvedLibrariesByResolver[resolver] ??= {};
+  return resolved.putIfAbsent(
+    library.identifier,
+    () => timedPhase(
+      TimingPhase.resolvedLibraryLookup,
+      () => _getResolvedLibraryUntimed(library, resolver),
+    ),
   );
 }
+
+/// The results of [_getResolvedLibrary], per resolver and library identifier.
+///
+/// The generator asks for a library once per mirrored element: 17,262 times
+/// for 226 libraries in the tom_core Flutter sample, a third of the run. The
+/// answer, null included, cannot change while a resolver lives (it serves one
+/// run, and nothing edits a file during it), so it is computed once. Keyed by
+/// the resolver through an [Expando], so the cache goes with the resolver and
+/// a new run never sees an old answer.
+final Expando<Map<String, Future<ResolvedLibraryResult?>>>
+_resolvedLibrariesByResolver = Expando('resolved libraries');
 
 /// [_getResolvedLibrary] without its timing hook.
 Future<ResolvedLibraryResult?> _getResolvedLibraryUntimed(

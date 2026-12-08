@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.10.0
+
+### Changed — each library is resolved once per run: about ten times faster
+
+The generator asks for the resolved library of every element it mirrors (its
+metadata, its constant default values, its declaration's AST), and it resolved
+the declaring library again for each request: the tom_core Flutter sample
+resolved 201 libraries 21,136 times and 226 libraries 17,262 times, about 91 %
+of the run. The resolver now keeps each resolved library for the run it serves
+(`StandaloneLibraryResolver`), and `_getResolvedLibrary` keeps its answer per
+resolver and library. Measured on the tom_core samples: the Flutter seed from
+191 s to 16 s, the server seed from 140 s to 15 s. The output is unchanged; the
+committed seeds check up to date.
+
+### Changed — the reflection-use check reads the entry point's libraries first
+
+Whether a target uses the reflection package was answered by resolving every
+library of the analysis context (about a second per run). The libraries the
+entry point reaches answer it first now, which is the same answer whenever they
+name the package; the full scan runs only when they do not.
 
 ### Added — `--timings`: where a generation run spends its time
 
