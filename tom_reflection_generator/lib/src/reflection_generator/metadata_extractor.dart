@@ -141,6 +141,22 @@ Future<String> _extractMetadataCode(
   LibraryResolver resolver,
   _ImportCollector importCollector,
   FileId dataId,
+) => timedPhase(
+  TimingPhase.metadataExtraction,
+  () => _extractMetadataCodeUntimed(
+    element,
+    resolver,
+    importCollector,
+    dataId,
+  ),
+);
+
+/// [_extractMetadataCode] without its timing hook.
+Future<String> _extractMetadataCodeUntimed(
+  Element element,
+  LibraryResolver resolver,
+  _ImportCollector importCollector,
+  FileId dataId,
 ) async {
   // Synthetic accessors do not have metadata. Only their associated fields.
   if ((element is PropertyAccessorElement ||

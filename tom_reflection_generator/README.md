@@ -27,7 +27,7 @@ capabilities that reflector declares, and writes exactly the mirror data those
 capabilities require into a sibling `*.reflection.dart` file. Your app then calls
 the generated `initializeReflection()` once and reflects at runtime.
 
-```
+```text
    your sources                 tom_reflection_generator              output
 @myReflector class Foo  ──►  analyze → read capabilities → emit  ──►  foo.reflection.dart
                              (builder  OR  reflectiongenerator CLI)
@@ -167,6 +167,7 @@ Tool-specific options (framework options like `--verbose`/`-v`, `--help`/`-h`,
 | `--config`, `-c` | `build.yaml` path for the build-mode fallback (default `build.yaml`). |
 | `--useAllCapabilities` | Emit full metadata regardless of declared capabilities. |
 | `--check` | Verify committed output instead of writing it; fail on drift. |
+| `--timings` | After the run, print where its time went: per phase, per origin of the mirrored elements, and the library lookups. The output is unchanged. |
 | `--no-cache` | Disable analyzer summary caching for dependencies. |
 | `--rebuild-cache` | Force regeneration of all cached summaries. |
 | `--show-cache-status` | List which packages have cached summaries, then stop. |
@@ -246,7 +247,7 @@ import 'package:tom_reflection_generator/reflection_generator_v2.dart';
 
 ## Architecture
 
-```
+```text
 package:tom_reflection_generator/
 ├── reflection_generator.dart   build_runner builder:
 │   ├── ReflectionGenerator (implements Builder)
@@ -279,7 +280,7 @@ traversal invocation to `execute` per project.
 
 ## Ecosystem
 
-```
+```text
 tom_reflection            runtime mirror library — defines the annotations & capabilities
       ▲ reads its annotations
 tom_reflection_generator  THIS PACKAGE — emits *.reflection.dart

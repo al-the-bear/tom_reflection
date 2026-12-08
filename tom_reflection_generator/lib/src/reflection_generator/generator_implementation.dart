@@ -34,6 +34,7 @@ import 'fixed_point.dart';
 import 'library_resolver.dart';
 import 'prefix_renumber.dart';
 import 'reflection_errors.dart' as errors;
+import '../timing/generation_timings.dart';
 
 part 'capabilities.dart';
 part 'constant_extractor.dart';
@@ -1260,7 +1261,10 @@ class GeneratorImplementation {
   ) async {
     // Notice it is important to generate the code before printing the
     // imports because generating the code can add further imports.
-    String code = await world.generateCode(suppressedWarnings);
+    String code = await timedPhase(
+      TimingPhase.mirrorGeneration,
+      () => world.generateCode(suppressedWarnings),
+    );
 
     // Resolve every collected library's import URI and its current
     // (encounter-order) prefix index. Encounter order is not stable across
@@ -1268,21 +1272,28 @@ class GeneratorImplementation {
     // emitted output byte-identical regardless of discovery order.
     final uriByOldIndex = <int, String>{};
     final uriByLibrary = <LibraryElement, String>{};
-    for (LibraryElement library in world.importCollector._libraries) {
-      final prefix = world.importCollector._getPrefix(library);
-      if (prefix.isEmpty) continue;
-      final uri = library == world.entryPointLibrary
-          ? Uri.parse(originalEntryPointFilename)
-          : await _getImportUri(library, _resolver, generatedLibraryId);
-      // Strip the trailing period: "prefix3." -> index 3.
-      final oldIndex = int.parse(prefix.substring('prefix'.length, prefix.length - 1));
-      uriByOldIndex[oldIndex] = uri.toString();
-      uriByLibrary[library] = uri.toString();
-    }
+    final remap = await timedPhase(TimingPhase.importCollection, () async {
+      for (LibraryElement library in world.importCollector._libraries) {
+        final prefix = world.importCollector._getPrefix(library);
+        if (prefix.isEmpty) continue;
+        final uri = library == world.entryPointLibrary
+            ? Uri.parse(originalEntryPointFilename)
+            : await _getImportUri(library, _resolver, generatedLibraryId);
+        // Strip the trailing period: "prefix3." -> index 3.
+        final oldIndex = int.parse(
+          prefix.substring('prefix'.length, prefix.length - 1),
+        );
+        uriByOldIndex[oldIndex] = uri.toString();
+        uriByLibrary[library] = uri.toString();
+      }
 
-    // Deterministic prefix numbering (sorted by URI) and apply it to the body.
-    final remap = deterministicPrefixRemap(uriByOldIndex);
-    code = applyPrefixRemap(code, remap);
+      // Deterministic prefix numbering (sorted by URI).
+      return deterministicPrefixRemap(uriByOldIndex);
+    });
+    code = timedPhaseSync(
+      TimingPhase.importCollection,
+      () => applyPrefixRemap(code, remap),
+    );
 
     var imports = <String>[];
     for (final entry in uriByLibrary.entries) {
@@ -1342,7 +1353,11 @@ void initializeReflection() {
       var languageVersion =
           _getFormatterLanguageVersion() ?? DartFormatter.latestLanguageVersion;
       var formatter = DartFormatter(languageVersion: languageVersion);
-      result = formatter.format(result);
+      final unformatted = result;
+      result = timedPhaseSync(
+        TimingPhase.formatting,
+        () => formatter.format(unformatted),
+      );
     }
     return result;
   }
@@ -1350,6 +1365,28 @@ void initializeReflection() {
   /// Perform the build which produces a set of statically generated
   /// mirror classes, as requested using reflection capabilities.
   Future<String> buildMirrorLibrary(
+    LibraryResolver resolver,
+    FileId inputId,
+    FileId generatedLibraryId,
+    LibraryElement inputLibrary,
+    List<LibraryElementImpl> visibleLibraries,
+    bool formatted,
+    List<WarningKind> suppressedWarnings,
+  ) => timedPhase(
+    TimingPhase.buildMirrorLibrary,
+    () => _buildMirrorLibrary(
+      resolver,
+      inputId,
+      generatedLibraryId,
+      inputLibrary,
+      visibleLibraries,
+      formatted,
+      suppressedWarnings,
+    ),
+  );
+
+  /// [buildMirrorLibrary] without its timing hook.
+  Future<String> _buildMirrorLibrary(
     LibraryResolver resolver,
     FileId inputId,
     FileId generatedLibraryId,
@@ -1394,10 +1431,10 @@ void initializeReflection() {
         print("Starting build for '$inputId'.");
       }
 
-      _ReflectionWorld? world = await _computeWorld(
-        reflectionLibrary,
-        inputLibrary,
-        inputId,
+      final LibraryElement worldReflectionLibrary = reflectionLibrary;
+      _ReflectionWorld? world = await timedPhase(
+        TimingPhase.worldComputation,
+        () => _computeWorld(worldReflectionLibrary, inputLibrary, inputId),
       );
       if (world == null) {
         // Errors have already been reported during `_computeWorld`.

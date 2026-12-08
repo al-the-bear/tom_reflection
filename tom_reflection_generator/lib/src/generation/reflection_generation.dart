@@ -21,6 +21,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_build_base/tom_build_base.dart' show PubCacheIntegrity;
 // runSummaryCacheStage is re-exported by this package's summary.dart
 // (which itself re-exports `package:tom_analyzer_shared`).
+import 'package:tom_reflection_generator/src/timing/generation_timings.dart';
 import 'package:tom_reflection_generator/tom_reflection_generator.dart';
 import 'package:yaml/yaml.dart';
 
@@ -38,6 +39,7 @@ class ReflectionGenerationOptions {
     this.cacheOnlyPackages = const [],
     this.checkOnly = false,
     this.dryRun = false,
+    this.timings = false,
     this.pubCachePath,
   });
 
@@ -91,6 +93,13 @@ class ReflectionGenerationOptions {
   /// are set. The analyzer summary cache is a tool cache under `.dart_tool/`
   /// and is still maintained; no project file is touched.
   final bool dryRun;
+
+  /// Print a timing breakdown after the run (the CLI `--timings`): the time
+  /// per phase, the mirror-generation time per origin of the mirrored element
+  /// (own package, path package, hosted package, SDK), and how often the
+  /// generator resolved a library or looked up a declaration. Measuring only:
+  /// the generated source is the same with and without it.
+  final bool timings;
 
   /// The pub cache the pre-flight checks the lock against. Null means pub's
   /// own default (`PUB_CACHE`, else the platform location); tests point it at
@@ -270,11 +279,31 @@ class ReflectionGenerationResult {
 ///
 /// Handles the summary-cache stage, resolver lifecycle, target collection and
 /// per-file generation. The resolver is always disposed before returning.
+///
+/// With [ReflectionGenerationOptions.timings] the run is measured and the
+/// breakdown printed after it ([GenerationTimings]).
 Future<ReflectionGenerationResult> generateReflection({
   required String projectRoot,
   required List<String> targets,
   ReflectionGenerationOptions options = const ReflectionGenerationOptions(),
 }) async {
+  if (!options.timings) {
+    return _generateReflection(projectRoot, targets, options);
+  }
+  final timings = GenerationTimings.forProject(p.normalize(projectRoot));
+  final result = await timings.run(
+    () => _generateReflection(projectRoot, targets, options),
+  );
+  print(timings.report());
+  return result;
+}
+
+/// [generateReflection] without the timing set-up.
+Future<ReflectionGenerationResult> _generateReflection(
+  String projectRoot,
+  List<String> targets,
+  ReflectionGenerationOptions options,
+) async {
   final root = p.normalize(projectRoot);
 
   if (options.verbose) {
@@ -315,9 +344,12 @@ Future<ReflectionGenerationResult> generateReflection({
   // capability set rather than an error. Naming the package is the fix.
   // `--show-cache-status` is info-only and is left alone.
   if (!options.showCacheStatus) {
-    final report = PubCacheIntegrity.preflight(
-      projectPath: root,
-      pubCachePath: options.pubCachePath,
+    final report = timedPhaseSync(
+      TimingPhase.pubCachePreflight,
+      () => PubCacheIntegrity.preflight(
+        projectPath: root,
+        pubCachePath: options.pubCachePath,
+      ),
     );
     if (report != null) {
       stderr.writeln(report);
@@ -334,12 +366,16 @@ Future<ReflectionGenerationResult> generateReflection({
   List<String>? summaryPaths;
   String? sdkSummaryPath;
   if (!options.noCache) {
-    final cacheResult = await runSummaryCacheStage(
-      root,
-      verbose: options.verbose,
-      rebuildCache: options.rebuildCache,
-      showCacheStatus: options.showCacheStatus,
-      cacheOnlyPackages: options.cacheOnlyPackages,
+    final cacheResult = await timedPhase(
+      TimingPhase.summaryCacheStage,
+      () => runSummaryCacheStage(
+        root,
+        verbose: options.verbose,
+        rebuildCache: options.rebuildCache,
+        showCacheStatus: options.showCacheStatus,
+        cacheOnlyPackages: options.cacheOnlyPackages,
+        log: _summaryStageLog(),
+      ),
     );
     summaryPaths = cacheResult?.summaryPaths;
     sdkSummaryPath = cacheResult?.sdkSummaryPath;
@@ -358,19 +394,25 @@ Future<ReflectionGenerationResult> generateReflection({
   // resolver has to be told about them: see `targetFiles` on
   // `StandaloneLibraryResolver.create` — a target the analysis options exclude
   // is otherwise in no analysis context.
-  final filesToProcess = collectTargetFiles(
-    projectRoot: root,
-    targets: targets,
-    allMode: options.allMode,
-    verbose: options.verbose,
+  final filesToProcess = timedPhaseSync(
+    TimingPhase.targetCollection,
+    () => collectTargetFiles(
+      projectRoot: root,
+      targets: targets,
+      allMode: options.allMode,
+      verbose: options.verbose,
+    ),
   );
 
   // Create the standalone resolver.
-  final resolver = await StandaloneLibraryResolver.create(
-    root,
-    librarySummaryPaths: summaryPaths,
-    sdkSummaryPath: sdkSummaryPath,
-    targetFiles: filesToProcess,
+  final resolver = await timedPhase(
+    TimingPhase.analysisContextCreation,
+    () => StandaloneLibraryResolver.create(
+      root,
+      librarySummaryPaths: summaryPaths,
+      sdkSummaryPath: sdkSummaryPath,
+      targetFiles: filesToProcess,
+    ),
   );
 
   try {
@@ -526,6 +568,30 @@ Future<ReflectionGenerationResult> generateReflection({
   }
 }
 
+/// The summary cache stage's log when timings are on, else null (the stage
+/// then prints, as always).
+///
+/// The stage resolves the project's dependencies first and reports
+/// `Found N dependencies` when that is done. That line is the only boundary
+/// between the two visible from outside the stage, so the time up to it is
+/// recorded as [TimingPhase.dependencyResolution], nested in the stage.
+void Function(String message)? _summaryStageLog() {
+  final timings = GenerationTimings.current;
+  if (timings == null) return null;
+  final sinceStageStart = Stopwatch()..start();
+  var resolutionRecorded = false;
+  return (message) {
+    if (!resolutionRecorded && message.startsWith('Found ')) {
+      resolutionRecorded = true;
+      timings.recordNestedPhase(
+        TimingPhase.dependencyResolution,
+        sinceStageStart.elapsedMicroseconds,
+      );
+    }
+    print(message);
+  };
+}
+
 /// Collects the set of `.dart` files to process from [targets].
 ///
 /// Each target may be a glob pattern, a directory (processed recursively only
@@ -648,7 +714,10 @@ Future<ReflectionFileOutcome> processReflectionFile(
 
   try {
     // Resolve the library.
-    final library = await resolver.resolveFile(filePath);
+    final library = await timedPhase(
+      TimingPhase.entryPointResolution,
+      () => resolver.resolveFile(filePath),
+    );
     if (library == null) {
       if (verbose) {
         print('  Skipped: Could not resolve library');
@@ -657,10 +726,9 @@ Future<ReflectionFileOutcome> processReflectionFile(
     }
 
     // Check if the file uses reflection.
-    final usesReflection = await _usesReflection(
-      library,
-      resolver,
-      packageName,
+    final usesReflection = await timedPhase(
+      TimingPhase.reflectionUseCheck,
+      () => _usesReflection(library, resolver, packageName),
     );
     if (!usesReflection) {
       if (verbose) {
@@ -685,7 +753,10 @@ Future<ReflectionFileOutcome> processReflectionFile(
 
     // Get only the libraries transitively imported by the entry point
     // (excludes test files that aren't imported by the entry point).
-    final visibleLibraries = await _getTransitiveLibraries(library);
+    final visibleLibraries = await timedPhase(
+      TimingPhase.visibleLibraries,
+      () => _getTransitiveLibraries(library),
+    );
 
     // Build the mirror library with the specified reflection package name.
     // By default, use capabilities from reflector unless useAllCapabilities set.
@@ -705,11 +776,14 @@ Future<ReflectionFileOutcome> processReflectionFile(
 
     // Write the output file, or in check mode compare against it.
     final outputPath = filePath.replaceAll('.dart', outputExtension);
-    return applyGeneratedOutput(
-      outputPath: outputPath,
-      generatedSource: generatedSource,
-      checkOnly: checkOnly,
-      dryRun: dryRun,
+    return timedPhaseSync<ReflectionFileOutcome>(
+      TimingPhase.outputWrite,
+      () => applyGeneratedOutput(
+        outputPath: outputPath,
+        generatedSource: generatedSource,
+        checkOnly: checkOnly,
+        dryRun: dryRun,
+      ),
     );
   } catch (e, st) {
     // A crash here (e.g. a corrupt analyzer summary in the cache throwing

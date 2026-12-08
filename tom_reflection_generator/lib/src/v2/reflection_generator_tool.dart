@@ -68,6 +68,12 @@ const reflectionGeneratorOptions = <OptionDefinition>[
         'fail if any differs from what would be generated',
   ),
   OptionDefinition.flag(
+    name: 'timings',
+    description:
+        'After the run, print where its time went: per phase, per origin of '
+        'the mirrored elements, and the library lookups (output unchanged)',
+  ),
+  OptionDefinition.flag(
     name: 'no-cache',
     description: 'Disable analyzer summary caching for dependencies',
   ),

@@ -94,6 +94,22 @@ Future<String> _extractConstantCode(
   _ImportCollector importCollector,
   FileId generatedLibraryId,
   LibraryResolver resolver,
+) => timedPhase(
+  TimingPhase.constantExtraction,
+  () => _extractConstantCodeUntimed(
+    expression,
+    importCollector,
+    generatedLibraryId,
+    resolver,
+  ),
+);
+
+/// [_extractConstantCode] without its timing hook.
+Future<String> _extractConstantCodeUntimed(
+  Expression expression,
+  _ImportCollector importCollector,
+  FileId generatedLibraryId,
+  LibraryResolver resolver,
 ) async {
   // Helper to process type annotations in collection literals
   //

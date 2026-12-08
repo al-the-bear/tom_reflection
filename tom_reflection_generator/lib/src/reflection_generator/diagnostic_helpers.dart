@@ -100,7 +100,16 @@ Future<String> _formatDiagnosticMessage(
 Future<AstNode?> _getDeclarationAst(
   Element element,
   LibraryResolver resolver,
-) => resolver.astNodeFor(element.firstFragment, resolve: true);
+) {
+  countLookup(
+    TimingLookup.declarationAst,
+    element.library?.identifier ?? '<no library>',
+  );
+  return timedPhase(
+    TimingPhase.declarationAstLookup,
+    () => resolver.astNodeFor(element.firstFragment, resolve: true),
+  );
+}
 
 /// Return the [ResolvedLibraryResult] of the given [library].
 ///
@@ -108,6 +117,18 @@ Future<AstNode?> _getDeclarationAst(
 /// given [library], thus avoiding an `InconsistentAnalysisException`
 /// which will be thrown if we use `library.session` directly.
 Future<ResolvedLibraryResult?> _getResolvedLibrary(
+  LibraryElement library,
+  LibraryResolver resolver,
+) {
+  countLookup(TimingLookup.resolvedLibrary, library.identifier);
+  return timedPhase(
+    TimingPhase.resolvedLibraryLookup,
+    () => _getResolvedLibraryUntimed(library, resolver),
+  );
+}
+
+/// [_getResolvedLibrary] without its timing hook.
+Future<ResolvedLibraryResult?> _getResolvedLibraryUntimed(
   LibraryElement library,
   LibraryResolver resolver,
 ) async {

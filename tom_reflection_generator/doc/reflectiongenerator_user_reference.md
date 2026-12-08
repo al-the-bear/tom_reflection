@@ -9,6 +9,7 @@ Quick reference for Tom reflection code generation.
 The Reflection Generator creates `.reflection.dart` files for Dart files using `@reflection` annotations from `tom_reflection`. Provides runtime reflection without mirrors.
 
 **Key Features:**
+
 - Standalone CLI and build_runner integration
 - Glob pattern support for batch processing
 - Configurable via build.yaml
@@ -25,20 +26,21 @@ dart run tom_reflection_generator [command] [options] <targets...>
 ### Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `generate` | Process specific files/patterns (default) |
 | `build` | Use build.yaml configuration |
 
 ### Options
 
 | Option | Short | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `--all` | — | Process directories recursively |
 | `--package` | `-p` | Reflection package name (default: `tom_reflection`) |
 | `--extension` | `-e` | Output file extension (default: `.reflection.dart`) |
 | `--config` | `-c` | Config file path for build mode (default: `build.yaml`) |
 | `--useAllCapabilities` | — | Use all capabilities (full reflection) |
 | `--check` | — | Verify committed output instead of writing it; fail on drift |
+| `--timings` | — | After the run, print where its time went (per phase, per origin, lookups); output unchanged |
 | `--verbose` | `-v` | Enable verbose output |
 | `--help` | `-h` | Show usage help |
 
@@ -68,7 +70,7 @@ dart run tom_reflection_generator "lib/**/*.dart" "test/**_test.dart"
 ### Glob Pattern Examples
 
 | Pattern | Matches |
-|---------|---------|
+| --------- | --------- |
 | `*.dart` | Dart files in current directory |
 | `**/*.dart` | All Dart files recursively |
 | `lib/**/*.dart` | All Dart files under lib/ |
@@ -149,7 +151,7 @@ dart run build_runner build --delete-conflicting-outputs
 ### 6.1 build.yaml Options
 
 | Option | Type | Default | Description |
-|--------|------|---------|-------------|
+| -------- | ------ | --------- | ------------- |
 | `generate_for` | List\<String\> | **required** | Glob patterns for input files |
 | `formatted` | bool | `true` | Format generated code |
 | `extension` | String | `.reflection.dart` | Output file extension |
@@ -157,11 +159,12 @@ dart run build_runner build --delete-conflicting-outputs
 ### 6.2 Standalone CLI Options
 
 | Option | Default | Description |
-|--------|---------|-------------|
+| -------- | --------- | ------------- |
 | `--package` | `tom_reflection` | Reflection package name |
 | `--extension` | `.reflection.dart` | Output file extension |
 | `--useAllCapabilities` | `false` | Generate full reflection metadata |
 | `--check` | `false` | Compare against committed output instead of writing it |
+| `--timings` | `false` | Print a timing breakdown of the run; output unchanged |
 
 ---
 
@@ -186,7 +189,7 @@ class MyClass {
 ### 7.2 Common Annotations
 
 | Annotation | Description |
-|------------|-------------|
+| ------------ | ------------- |
 | `@TomComponent()` | Mark class for reflection |
 | `@TomReflectable()` | Make class reflectable |
 | `@TomIgnore()` | Exclude from reflection |
@@ -199,7 +202,7 @@ class MyClass {
 
 Generated files are placed next to source files:
 
-```
+```text
 lib/
   models/
     user.dart           # Source
@@ -283,7 +286,7 @@ buildkit runs the generator as a nested tool; see the buildkit user guide.
 ### Common Issues
 
 | Issue | Solution |
-|-------|----------|
+| ----- | -------- |
 | No output generated | Ensure class has `@TomComponent()` annotation |
 | Analyzer errors | Fix compilation errors in source first |
 | Missing pubspec.yaml | Run from project root directory |

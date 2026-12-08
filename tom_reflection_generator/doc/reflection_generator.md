@@ -59,6 +59,7 @@ dart run tom_reflection_generator build --config custom.yaml
 | `--verbose`, `-v` | Enable verbose output |
 | `--useAllCapabilities` | Use all capabilities instead of reflector-specified |
 | `--check` | Verify committed output instead of writing it (see [Check Mode](#check-mode)) |
+| `--timings` | After the run, print where its time went (see [Timing Breakdown](#timing-breakdown)) |
 
 ### Examples
 
@@ -115,10 +116,11 @@ the control.
 
 ### Cost
 
-A check is a full generation run (roughly 20–30 s per package, dominated by
-analysis), because comparing against what the generator *would* emit means
-actually running it. That cost is the reason this is a deliberate step rather
-than something on every save.
+A check is a full generation run, because comparing against what the generator
+*would* emit means actually running it: from about 25 s for a small Dart package
+to two to five minutes for a Flutter application's seed with several hundred
+reflected classes (`--timings` shows where the time goes). That cost is the
+reason this is a deliberate step rather than something on every save.
 
 ### Reading a failure
 
@@ -192,6 +194,45 @@ from the element's own serialized data, the generator reads whichever is
 available and emits the same text either way. `--rebuild-cache` and a warm cache
 produce byte-identical output, which is what makes `--check` a meaningful gate
 rather than a report on cache state.
+
+## Timing Breakdown
+
+`--timings` measures a run and prints, after it, where its time went. It only
+measures: the generated output is byte-identical with and without it, and a
+`--check` with `--timings` gives the same verdict.
+
+```bash
+dart run tom_reflection_generator --check --timings
+```
+
+The report has three parts:
+
+- **Per phase**: dependency resolution, the summary cache stage, analysis
+  context creation, entry-point resolution, world computation, the class-set
+  closure of the quantifiers, mirror generation with its parts (metadata
+  extraction, constant and default-value extraction, type codes), the two
+  lookups the mirror generation makes (`_getResolvedLibrary`,
+  `_getDeclarationAst`), import collection, formatting and writing. Each phase
+  shows its *self* time (nested phases taken out; the self times add up to the
+  total) and its *inclusive* time.
+- **Per origin of the mirrored element**: own package, `path` package, `hosted`
+  package, git package, SDK (`dart:*`, `package:flutter`), with the number of
+  class, member, parameter and type-variable mirrors and their generation time.
+  The origin comes from the project's `pubspec.lock`.
+- **Lookups**: how often each of the two lookups ran, and for how many distinct
+  libraries.
+
+```text
+Phase                                       Calls  Self s  Self %  Inclusive s
+------------------------------------------  -----  ------  ------  -----------
+...
+resolved-library lookup                     17262   65.86  34.5 %        65.86
+declaration-AST lookup                      21136  110.27  57.7 %       110.27
+...
+Origin                 Classes  Members  Parameters  Type vars  Seconds  ...
+path package               335     2815        3134         41   176.08  ...
+SDK (dart:*, flutter)      417     7601        6146         34     0.34  ...
+```
 
 ## Glob Patterns
 

@@ -84,6 +84,7 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
           cacheOnlyPackages: _stringList(args.extraOptions['cache-only']),
           checkOnly: checkOnly,
           dryRun: args.dryRun,
+          timings: _flag(args, 'timings'),
         ),
       );
 
@@ -201,7 +202,10 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
 
     // Target source 2: buildkit.yaml generate_for globs.
     if (targets.isEmpty) {
-      targets = _stringList(toolOptions['generate_for']);
+      targets = anchorConfigTargets(
+        projectPath,
+        _stringList(toolOptions['generate_for']),
+      );
     }
 
     // Target source 3: build.yaml fallback.
@@ -212,7 +216,7 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
         args,
         verbose: args.verbose,
       );
-      targets = fallback.patterns;
+      targets = anchorConfigTargets(projectPath, fallback.patterns);
       buildYamlExtension = fallback.extension;
     }
 
@@ -260,6 +264,24 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
     return _BuildYamlFallback(patterns: patterns, extension: extension);
   }
 }
+
+/// Anchors the plain relative paths among [targets], read from a project's
+/// `buildkit.yaml` or `build.yaml`, to [projectPath].
+///
+/// A configured target names a file of the project (`lib/reflection_seed.dart`),
+/// but `collectTargetFiles` resolves a plain relative path against the current
+/// directory, which is the project only when the run starts there. A traversal
+/// run (`-s <dir>`, `buildkit` over a tree) starts elsewhere, and the target was
+/// then reported "not found" and nothing generated. Globs are left as they are
+/// (`collectTargetFiles` matches them under the project root already), and so
+/// are absolute paths. Command-line targets are not passed here: those are
+/// relative to where the user typed them.
+List<String> anchorConfigTargets(String projectPath, List<String> targets) => [
+  for (final target in targets)
+    isGlobPattern(target) || p.isAbsolute(target)
+        ? target
+        : p.normalize(p.join(projectPath, target)),
+];
 
 /// Reads a boolean flag from [args] extra options (`true` when present).
 bool _flag(CliArgs args, String name) => args.extraOptions[name] == true;

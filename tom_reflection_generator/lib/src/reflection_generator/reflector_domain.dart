@@ -28,38 +28,43 @@ class _ReflectorDomain {
   /// via the closure operations requested in [_capabilities].
   Future<_InterfaceElementEnhancedSet> get classes async {
     if (!_classesInitialized) {
-      if (_capabilities._impliesDownwardsClosure) {
-        await _SubtypesFixedPoint(_world.subtypes).expand(_classes);
-      }
-      if (_capabilities._impliesUpwardsClosure) {
-        await _SuperclassFixedPoint(
-          await _capabilities._upwardsClosureBounds,
-          _capabilities._impliesMixins,
-        ).expand(_classes);
-      } else {
-        // Even without an upwards closure we cover some superclasses, namely
-        // mixin applications where the class applied as a mixin is covered (it
-        // seems natural to cover applications of covered mixins and there is
-        // no other way to request that, other than requesting a full upwards
-        // closure which might add many more classes).
-        _mixinApplicationsOfClasses(_classes).forEach(_classes.add);
-      }
-      if (_capabilities._impliesTypes &&
-          _capabilities._impliesTypeAnnotations) {
-        var fix = _AnnotationClassFixedPoint(
-          _resolver,
-          _generatedLibraryId,
-          _classes.domainOf,
-        );
-        if (_capabilities._impliesTypeAnnotationClosure) {
-          await fix.expand(_classes);
-        } else {
-          await fix.singleExpand(_classes);
-        }
-      }
+      await timedPhase(TimingPhase.classSetClosure, _closeClasses);
       _classesInitialized = true;
     }
     return _classes;
+  }
+
+  /// Applies the closure operations of [_capabilities] to [_classes]; called
+  /// once, by [classes].
+  Future<void> _closeClasses() async {
+    if (_capabilities._impliesDownwardsClosure) {
+      await _SubtypesFixedPoint(_world.subtypes).expand(_classes);
+    }
+    if (_capabilities._impliesUpwardsClosure) {
+      await _SuperclassFixedPoint(
+        await _capabilities._upwardsClosureBounds,
+        _capabilities._impliesMixins,
+      ).expand(_classes);
+    } else {
+      // Even without an upwards closure we cover some superclasses, namely
+      // mixin applications where the class applied as a mixin is covered (it
+      // seems natural to cover applications of covered mixins and there is
+      // no other way to request that, other than requesting a full upwards
+      // closure which might add many more classes).
+      _mixinApplicationsOfClasses(_classes).forEach(_classes.add);
+    }
+    if (_capabilities._impliesTypes && _capabilities._impliesTypeAnnotations) {
+      var fix = _AnnotationClassFixedPoint(
+        _resolver,
+        _generatedLibraryId,
+        _classes.domainOf,
+      );
+      if (_capabilities._impliesTypeAnnotationClosure) {
+        await fix.expand(_classes);
+      } else {
+        await fix.singleExpand(_classes);
+      }
+    }
   }
 
   final Enumerator<LibraryElement> _libraries = Enumerator<LibraryElement>();
@@ -514,31 +519,39 @@ class _ReflectorDomain {
     if (_capabilities._impliesTypes || _capabilities._impliesInstanceInvoke) {
       for (_ClassDomain classDomain in (await classes).domains) {
         typeMirrorsList.add(
-          await _classMirrorCode(
-            classDomain,
-            typeParameters,
-            fields,
-            fieldsOffset,
-            methodsOffset,
-            typeParametersOffset,
-            members,
-            parameterListShapes,
-            parameterListShapeOf,
-            reflectedTypes,
-            reflectedTypesOffset,
-            libraries,
-            libraryMap,
-            importCollector,
-            typedefs,
+          await timedElement(
+            classDomain._interfaceElement.library.uri,
+            MirrorKind.classMirror,
+            () => _classMirrorCode(
+              classDomain,
+              typeParameters,
+              fields,
+              fieldsOffset,
+              methodsOffset,
+              typeParametersOffset,
+              members,
+              parameterListShapes,
+              parameterListShapeOf,
+              reflectedTypes,
+              reflectedTypesOffset,
+              libraries,
+              libraryMap,
+              importCollector,
+              typedefs,
+            ),
           ),
         );
       }
       for (TypeParameterElement typeParameterElement in typeParameters.items) {
         typeMirrorsList.add(
-          await _typeParameterMirrorCode(
-            typeParameterElement,
-            importCollector,
-            objectInterfaceElement,
+          await timedElement(
+            typeParameterElement.library?.uri,
+            MirrorKind.typeVariableMirror,
+            () => _typeParameterMirrorCode(
+              typeParameterElement,
+              importCollector,
+              objectInterfaceElement,
+            ),
           ),
         );
       }
@@ -555,26 +568,34 @@ class _ReflectorDomain {
     var topLevelVariablesList = <String>[];
     for (TopLevelVariableElement element in topLevelVariables.items) {
       topLevelVariablesList.add(
-        await _topLevelVariableMirrorCode(
-          element,
-          reflectedTypes,
-          reflectedTypesOffset,
-          importCollector,
-          typedefs,
-          reflectedTypeRequested,
+        await timedElement(
+          element.library.uri,
+          MirrorKind.memberMirror,
+          () => _topLevelVariableMirrorCode(
+            element,
+            reflectedTypes,
+            reflectedTypesOffset,
+            importCollector,
+            typedefs,
+            reflectedTypeRequested,
+          ),
         ),
       );
     }
     var fieldsList = <String>[];
     for (FieldElement element in fields.items) {
       fieldsList.add(
-        await _fieldMirrorCode(
-          element,
-          reflectedTypes,
-          reflectedTypesOffset,
-          importCollector,
-          typedefs,
-          reflectedTypeRequested,
+        await timedElement(
+          element.library.uri,
+          MirrorKind.memberMirror,
+          () => _fieldMirrorCode(
+            element,
+            reflectedTypes,
+            reflectedTypesOffset,
+            importCollector,
+            typedefs,
+            reflectedTypeRequested,
+          ),
         ),
       );
     }
@@ -583,17 +604,21 @@ class _ReflectorDomain {
       var methodsList = <String>[];
       for (ExecutableElement executableElement in members.items) {
         methodsList.add(
-          await _methodMirrorCode(
-            executableElement,
-            topLevelVariables,
-            fields,
-            members,
-            reflectedTypes,
-            reflectedTypesOffset,
-            parameters,
-            importCollector,
-            typedefs,
-            reflectedTypeRequested,
+          await timedElement(
+            executableElement.library.uri,
+            MirrorKind.memberMirror,
+            () => _methodMirrorCode(
+              executableElement,
+              topLevelVariables,
+              fields,
+              members,
+              reflectedTypes,
+              reflectedTypesOffset,
+              parameters,
+              importCollector,
+              typedefs,
+              reflectedTypeRequested,
+            ),
           ),
         );
       }
@@ -611,15 +636,19 @@ class _ReflectorDomain {
       var parametersList = <String>[];
       for (FormalParameterElement element in parameters.items) {
         parametersList.add(
-          await _parameterMirrorCode(
-            element,
-            fields,
-            members,
-            reflectedTypes,
-            reflectedTypesOffset,
-            importCollector,
-            typedefs,
-            reflectedTypeRequested,
+          await timedElement(
+            element.library?.uri,
+            MirrorKind.parameterMirror,
+            () => _parameterMirrorCode(
+              element,
+              fields,
+              members,
+              reflectedTypes,
+              reflectedTypesOffset,
+              importCollector,
+              typedefs,
+              reflectedTypeRequested,
+            ),
           ),
         );
       }
@@ -700,6 +729,24 @@ class _ReflectorDomain {
     bool isDynamic,
     bool isNever,
     bool isClassType,
+  ) => timedPhase(
+    TimingPhase.typeCodes,
+    () => _computeTypeIndexBaseUntimed(
+      typeElement,
+      isVoid,
+      isDynamic,
+      isNever,
+      isClassType,
+    ),
+  );
+
+  /// [_computeTypeIndexBase] without its timing hook.
+  Future<int> _computeTypeIndexBaseUntimed(
+    Element? typeElement,
+    bool isVoid,
+    bool isDynamic,
+    bool isNever,
+    bool isClassType,
   ) async {
     if (_capabilities._impliesTypes) {
       if (isDynamic || isVoid || isNever) {
@@ -759,6 +806,24 @@ class _ReflectorDomain {
   }
 
   Future<String> _computeReflectedTypeArguments(
+    DartType dartType,
+    Enumerator<ErasableDartType> reflectedTypes,
+    int reflectedTypesOffset,
+    _ImportCollector importCollector,
+    Map<FunctionType, int> typedefs,
+  ) => timedPhase(
+    TimingPhase.typeCodes,
+    () => _computeReflectedTypeArgumentsUntimed(
+      dartType,
+      reflectedTypes,
+      reflectedTypesOffset,
+      importCollector,
+      typedefs,
+    ),
+  );
+
+  /// [_computeReflectedTypeArguments] without its timing hook.
+  Future<String> _computeReflectedTypeArgumentsUntimed(
     DartType dartType,
     Enumerator<ErasableDartType> reflectedTypes,
     int reflectedTypesOffset,
@@ -1724,6 +1789,28 @@ class _ReflectorDomain {
     List<WarningKind> suppressedWarnings, {
     bool useNameOfGenericFunctionType = true,
     bool includeNullabilitySuffix = true,
+  }) => timedPhase(
+    TimingPhase.typeCodes,
+    () => _typeCodeOfTypeArgumentUntimed(
+      dartType,
+      importCollector,
+      typeVariablesInScope,
+      typedefs,
+      suppressedWarnings,
+      useNameOfGenericFunctionType: useNameOfGenericFunctionType,
+      includeNullabilitySuffix: includeNullabilitySuffix,
+    ),
+  );
+
+  /// [_typeCodeOfTypeArgument] without its timing hook.
+  Future<String> _typeCodeOfTypeArgumentUntimed(
+    DartType dartType,
+    _ImportCollector importCollector,
+    Set<String> typeVariablesInScope,
+    Map<FunctionType, int> typedefs,
+    List<WarningKind> suppressedWarnings, {
+    bool useNameOfGenericFunctionType = true,
+    bool includeNullabilitySuffix = true,
   }) async {
     Future<String> fail() async {
       InterfaceElement? element = dartType is InterfaceType
@@ -1889,6 +1976,22 @@ class _ReflectorDomain {
   /// where it occurs. [importCollector] is used to find the library prefixes
   /// needed in order to obtain values from other libraries.
   Future<String> _typeCodeOfClass(
+    DartType dartType,
+    _ImportCollector importCollector,
+    Map<FunctionType, int> typedefs,
+    List<WarningKind> suppressedWarnings,
+  ) => timedPhase(
+    TimingPhase.typeCodes,
+    () => _typeCodeOfClassUntimed(
+      dartType,
+      importCollector,
+      typedefs,
+      suppressedWarnings,
+    ),
+  );
+
+  /// [_typeCodeOfClass] without its timing hook.
+  Future<String> _typeCodeOfClassUntimed(
     DartType dartType,
     _ImportCollector importCollector,
     Map<FunctionType, int> typedefs,
@@ -2249,6 +2352,15 @@ class _ReflectorDomain {
   /// is no default value, otherwise returns code for an expression that
   /// evaluates to said default value.
   Future<String> _extractDefaultValueCode(
+    _ImportCollector importCollector,
+    FormalParameterElement parameterElement,
+  ) => timedPhase(
+    TimingPhase.constantExtraction,
+    () => _extractDefaultValueCodeUntimed(importCollector, parameterElement),
+  );
+
+  /// [_extractDefaultValueCode] without its timing hook.
+  Future<String> _extractDefaultValueCodeUntimed(
     _ImportCollector importCollector,
     FormalParameterElement parameterElement,
   ) async {
