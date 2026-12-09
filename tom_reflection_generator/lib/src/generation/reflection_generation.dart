@@ -11,9 +11,12 @@
 /// summary-cache → resolver → collect → process pipeline.
 library;
 
+import 'dart:convert' show utf8;
 import 'dart:io';
 
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/src/dart/element/element.dart' show LibraryElementImpl;
+import 'package:crypto/crypto.dart' show Digest, sha256;
 import 'package:glob/glob.dart';
 import 'package:glob/list_local_fs.dart';
 import 'package:logging/logging.dart';
@@ -22,6 +25,7 @@ import 'package:tom_build_base/tom_build_base.dart' show PubCacheIntegrity;
 // runSummaryCacheStage is re-exported by this package's summary.dart
 // (which itself re-exports `package:tom_analyzer_shared`).
 import 'package:tom_reflection_generator/src/timing/generation_timings.dart';
+import 'package:tom_reflection_generator/src/version.versioner.dart';
 import 'package:tom_reflection_generator/tom_reflection_generator.dart';
 import 'package:yaml/yaml.dart';
 
@@ -41,6 +45,7 @@ class ReflectionGenerationOptions {
     this.dryRun = false,
     this.timings = false,
     this.pubCachePath,
+    this.segment = false,
   });
 
   /// Reflection package name whose annotations trigger generation.
@@ -105,6 +110,13 @@ class ReflectionGenerationOptions {
   /// own default (`PUB_CACHE`, else the platform location); tests point it at
   /// a fixture.
   final String? pubCachePath;
+
+  /// Also generate the package's reflection segment
+  /// (`lib/src/<package>.reflection_segment.dart`) and its manifest: the
+  /// project opts in with `reflection_segment: true` in its `build.yaml`
+  /// builder options or its `buildkit.yaml` `tom_reflection_generator:`
+  /// section. See [processReflectionSegment].
+  final bool segment;
 }
 
 /// Per-file result of [processReflectionFile].
@@ -408,6 +420,10 @@ Future<ReflectionGenerationResult> _generateReflection(
     ),
   );
 
+  final segmentSources = options.segment
+      ? segmentSourceFiles(root)
+      : const <String>[];
+
   // Create the standalone resolver.
   final resolver = await timedPhase(
     TimingPhase.analysisContextCreation,
@@ -415,13 +431,12 @@ Future<ReflectionGenerationResult> _generateReflection(
       root,
       librarySummaryPaths: summaryPaths,
       sdkSummaryPath: sdkSummaryPath,
-      targetFiles: filesToProcess,
+      targetFiles: {...filesToProcess, ...segmentSources},
     ),
   );
 
   try {
-
-    if (filesToProcess.isEmpty) {
+    if (filesToProcess.isEmpty && !options.segment) {
       return const ReflectionGenerationResult(
         processedCount: 0,
         skippedCount: 0,
@@ -445,14 +460,14 @@ Future<ReflectionGenerationResult> _generateReflection(
     // Build-runner-style progress so a run is observable even in non-verbose
     // mode (e.g. when nested under buildkit, where this tool's stdout is the
     // only signal the user sees).
-    final total = filesToProcess.length;
+    final total = filesToProcess.length + (options.segment ? 1 : 0);
     final stopwatch = Stopwatch()..start();
     print(
       options.checkOnly
-          ? 'Checking reflection for $total target file(s)...'
+          ? 'Checking reflection for $total target(s)...'
           : dryRun
-          ? '[DRY RUN] Previewing reflection for $total target file(s)...'
-          : 'Generating reflection for $total target file(s)...',
+          ? '[DRY RUN] Previewing reflection for $total target(s)...'
+          : 'Generating reflection for $total target(s)...',
     );
 
     var index = 0;
@@ -495,6 +510,38 @@ Future<ReflectionGenerationResult> _generateReflection(
               filePath.replaceAll('.dart', options.outputExtension),
               from: root,
             ),
+          );
+      }
+    }
+
+    if (options.segment) {
+      index++;
+      if (total > 1) print('  [$index/$total] reflection segment');
+      final segment = await processReflectionSegment(
+        root,
+        resolver,
+        verbose: options.verbose,
+        reflectionPackageName: options.packageName,
+        checkOnly: options.checkOnly,
+        dryRun: dryRun,
+      );
+      switch (segment.outcome) {
+        case ReflectionFileOutcome.generated:
+          processedCount++;
+        case ReflectionFileOutcome.skipped:
+          skippedCount++;
+        case ReflectionFileOutcome.failed:
+          failedCount++;
+          failedFiles.add('reflection segment of ${p.basename(root)}');
+        case ReflectionFileOutcome.upToDate:
+          upToDateCount++;
+        case ReflectionFileOutcome.stale:
+          staleFiles.addAll(
+            segment.paths.map((path) => p.relative(path, from: root)),
+          );
+        case ReflectionFileOutcome.wouldWrite:
+          wouldWriteFiles.addAll(
+            segment.paths.map((path) => p.relative(path, from: root)),
           );
       }
     }
@@ -911,6 +958,173 @@ Map<String, dynamic> extractBuilderOptions(YamlMap yaml) {
   }
 
   return options;
+}
+
+/// The result of [processReflectionSegment].
+class ReflectionSegmentOutcome {
+  /// The outcome of the segment and its manifest together: stale when either
+  /// is, written when either was.
+  final ReflectionFileOutcome outcome;
+
+  /// The files that are stale (check mode) or would be written (dry run).
+  final List<String> paths;
+
+  const ReflectionSegmentOutcome(this.outcome, [this.paths = const []]);
+}
+
+/// Where a package's reflection segment is written: `lib/src/` (shipped with
+/// the package, not its public API).
+String segmentLibraryPath(String projectRoot, String packageName) =>
+    p.join(projectRoot, 'lib', 'src', '$packageName.reflection_segment.dart');
+
+/// Where the segment's manifest is written, beside the segment.
+String segmentManifestPath(String projectRoot, String packageName) => p.join(
+  projectRoot,
+  'lib',
+  'src',
+  '$packageName.reflection_segment.manifest.yaml',
+);
+
+/// The sources a package's segment is generated from: every `.dart` file
+/// under its `lib/`, except generated reflection files, sorted.
+List<String> segmentSourceFiles(String projectRoot) {
+  final lib = Directory(p.join(projectRoot, 'lib'));
+  if (!lib.existsSync()) return const [];
+  return [
+    for (final entity in lib.listSync(recursive: true))
+      if (entity is File &&
+          entity.path.endsWith('.dart') &&
+          !entity.path.endsWith('.reflection.dart') &&
+          !entity.path.endsWith('.reflection_segment.dart'))
+        p.normalize(entity.absolute.path),
+  ]..sort();
+}
+
+/// The SHA-256 of a package's segment sources ([segmentSourceFiles]): each
+/// file's path relative to the project (with `/`) and its bytes, in sorted
+/// path order.
+String segmentSourcesHash(String projectRoot, List<String> files) {
+  final relativeFiles = {
+    for (final file in files)
+      p.posix.joinAll(p.split(p.relative(file, from: projectRoot))): file,
+  };
+  final bytes = <int>[];
+  for (final relative in relativeFiles.keys.toList()..sort()) {
+    final content = File(relativeFiles[relative]!).readAsBytesSync();
+    bytes
+      ..addAll(utf8.encode('$relative\u0000${content.length}\u0000'))
+      ..addAll(content);
+  }
+  final Digest digest = sha256.convert(bytes);
+  return digest.toString();
+}
+
+/// Generates (or checks) the reflection segment of the package at
+/// [projectRoot] and its manifest: the reflection data of the classes
+/// declared in the package, for every reflector that covers them and can
+/// have a segment, with classes of other packages referred to by `Type`.
+/// Both files go through [applyGeneratedOutput], so `--check` reports a
+/// stale or missing segment as it reports a stale seed.
+Future<ReflectionSegmentOutcome> processReflectionSegment(
+  String projectRoot,
+  LibraryResolver resolver, {
+  bool verbose = false,
+  String reflectionPackageName = 'tom_reflection',
+  bool checkOnly = false,
+  bool dryRun = false,
+}) async {
+  final packageName = _getPackageName(projectRoot);
+  try {
+    final sources = segmentSourceFiles(projectRoot);
+    final libraries = <LibraryElement>[];
+    final visible = <LibraryElement>[];
+    final seen = <String>{};
+    for (final source in sources) {
+      final library = await timedPhase(
+        TimingPhase.entryPointResolution,
+        () => resolver.resolveFile(source),
+      );
+      if (library == null) continue; // A part file.
+      libraries.add(library);
+      for (final reached in await _getTransitiveLibraries(library)) {
+        if (seen.add(reached.identifier)) visible.add(reached);
+      }
+    }
+    final generated =
+        await GeneratorImplementation(
+          reflectionPackageName: reflectionPackageName,
+        ).buildSegmentLibrary(
+          resolver,
+          packageName,
+          FileId(packageName, 'lib/src/$packageName.reflection_segment.dart'),
+          libraries,
+          visible.cast<LibraryElementImpl>(),
+          SegmentFingerprintInputs(
+            sourcesHash: segmentSourcesHash(projectRoot, sources),
+            runtimeVersion:
+                _lockedVersion(projectRoot, reflectionPackageName) ?? 'unknown',
+            generatorVersion: ReflectionGenVersionInfo.version,
+          ),
+          true,
+          const [],
+        );
+    generated.excludedReflectors.forEach((reflector, reason) {
+      print('  No segment for $reflector: $reason.');
+    });
+    if (generated.library.isEmpty) {
+      if (verbose) print('  Skipped segment: no reflection in $packageName');
+      return const ReflectionSegmentOutcome(ReflectionFileOutcome.skipped);
+    }
+    final outputs = {
+      segmentLibraryPath(projectRoot, packageName): generated.library,
+      segmentManifestPath(projectRoot, packageName): generated.manifest,
+    };
+    if (!checkOnly && !dryRun) {
+      Directory(p.join(projectRoot, 'lib', 'src')).createSync(recursive: true);
+    }
+    final outcomes = <String, ReflectionFileOutcome>{
+      for (final entry in outputs.entries)
+        entry.key: applyGeneratedOutput(
+          outputPath: entry.key,
+          generatedSource: entry.value,
+          checkOnly: checkOnly,
+          dryRun: dryRun,
+        ),
+    };
+    List<String> pathsWith(ReflectionFileOutcome outcome) => [
+      for (final entry in outcomes.entries)
+        if (entry.value == outcome) entry.key,
+    ];
+    final stale = pathsWith(ReflectionFileOutcome.stale);
+    if (stale.isNotEmpty) {
+      return ReflectionSegmentOutcome(ReflectionFileOutcome.stale, stale);
+    }
+    final wouldWrite = pathsWith(ReflectionFileOutcome.wouldWrite);
+    if (wouldWrite.isNotEmpty) {
+      return ReflectionSegmentOutcome(
+        ReflectionFileOutcome.wouldWrite,
+        wouldWrite,
+      );
+    }
+    if (outcomes.values.contains(ReflectionFileOutcome.generated)) {
+      return const ReflectionSegmentOutcome(ReflectionFileOutcome.generated);
+    }
+    return const ReflectionSegmentOutcome(ReflectionFileOutcome.upToDate);
+  } catch (e, stack) {
+    stderr.writeln('  FAILED: the reflection segment of $packageName: $e');
+    if (verbose) stderr.writeln(stack);
+    return const ReflectionSegmentOutcome(ReflectionFileOutcome.failed);
+  }
+}
+
+/// The version of [package] the lock at [projectRoot] resolves, or null.
+String? _lockedVersion(String projectRoot, String package) {
+  final lock = File(p.join(projectRoot, 'pubspec.lock'));
+  if (!lock.existsSync()) return null;
+  final yaml = loadYaml(lock.readAsStringSync());
+  if (yaml is! YamlMap) return null;
+  final entry = (yaml['packages'] as YamlMap?)?[package];
+  return entry is YamlMap ? '${entry['version']}' : null;
 }
 
 /// Reads the package name from the `pubspec.yaml` at [projectRoot].

@@ -83,6 +83,81 @@ class _ReflectorDomain {
   final _instanceMemberCache =
       <InterfaceElement, Map<String, ExecutableElement>>{};
 
+  /// Set when this reflector's data is generated as a segment of one package
+  /// (`_SegmentScope`), null for a whole program.
+  _SegmentScope? _segment;
+
+  /// Restricts the emitted classes to the segment's package and each class's
+  /// instance members to those its segment lists: when the superclass chain
+  /// (as the runtime follows it, through covered superclasses) reaches a
+  /// class of another package, the members that class has are left to the
+  /// runtime, which composes them from that class's segment by name.
+  Future<void> _enterSegmentMode(_SegmentScope segment) async {
+    _InterfaceElementEnhancedSet all = await classes;
+    all.restrictToSegment(segment.owns);
+    if (!_capabilities._impliesTypeRelations) {
+      // Without superclass indices the runtime composes nothing: every class
+      // keeps all its instance members.
+      return;
+    }
+    var restricted = <_ClassDomain, List<ExecutableElement>>{};
+    for (_ClassDomain domain in all.domains) {
+      InterfaceElement? boundary = _segmentBoundaryOf(
+        domain._interfaceElement,
+        all,
+        segment,
+      );
+      if (boundary == null) continue;
+      Set<ExecutableElement> inherited = all
+          .domainOf(boundary)
+          ._allInstanceMembers
+          .toSet();
+      restricted[domain] = [
+        for (ExecutableElement member in domain._allInstanceMembers)
+          if (!inherited.contains(member)) member,
+      ];
+    }
+    restricted.forEach(
+      (_ClassDomain domain, List<ExecutableElement> members) =>
+          domain._segmentInstanceMembers = members,
+    );
+  }
+
+  /// The first superclass of [element] the runtime reaches in another
+  /// segment, following covered superclasses as the class mirrors' superclass
+  /// indices do; null when the chain ends, leaves the covered classes, or
+  /// reaches a class of another package no `Type` can name.
+  InterfaceElement? _segmentBoundaryOf(
+    InterfaceElement element,
+    _InterfaceElementEnhancedSet all,
+    _SegmentScope segment,
+  ) {
+    InterfaceElement current = element;
+    while (true) {
+      if (current is! MixinApplication &&
+          _typeForReflection(current).isDartCoreObject) {
+        return null;
+      }
+      InterfaceElement? superclass = all.superclassOf(current);
+      if (superclass == null || !all.contains(superclass)) return null;
+      if (!segment.owns(superclass)) {
+        return _InterfaceElementEnhancedSet.isReferenceable(superclass)
+            ? superclass
+            : null;
+      }
+      current = superclass;
+    }
+  }
+
+  /// The description of a `FakeType`: in a segment it names the segment's
+  /// package, so the mixin applications of two segments never share one.
+  String _fakeTypeDescription(String qualifiedName) {
+    _SegmentScope? segment = _segment;
+    return segment == null
+        ? qualifiedName
+        : '$qualifiedName@${segment.packageName}';
+  }
+
   /// Returns a string that evaluates to a closure invoking [constructor] with
   /// the given arguments.
   /// [importCollector] is used to record all the imports needed to make the
@@ -285,6 +360,9 @@ class _ReflectorDomain {
     Map<FunctionType, int> typedefs,
     List<WarningKind> suppressedWarnings,
   ) async {
+    _SegmentScope? segment = _segment;
+    if (segment != null) await _enterSegmentMode(segment);
+
     // Library related collections.
     var libraries = Enumerator<_LibraryDomain>();
     var libraryMap = <LibraryElement, _LibraryDomain>{};
@@ -312,6 +390,8 @@ class _ReflectorDomain {
     /// for importability and insertion into [importCollector] to have taken
     /// place already.
     void uncheckedAddLibrary(LibraryElement library) {
+      // A segment holds the libraries of its own package only.
+      if (segment != null && !segment.ownsLibrary(library)) return;
       _LibraryDomain libraryDomain = _createLibraryDomain(library, this);
       libraries.add(libraryDomain);
       libraryMap[library] = libraryDomain;
@@ -717,11 +797,44 @@ class _ReflectorDomain {
       );
     }
 
-    return 'r.ReflectorData($classMirrorsCode, $membersCode, '
+    String code =
+        'r.ReflectorData($classMirrorsCode, $membersCode, '
         '$parameterMirrorsCode, $typesCode, $reflectedTypesOffset, '
         '$gettersCode, $settersCode, $librariesCode, '
-        '$parameterListShapesCode)';
+        '$parameterListShapesCode';
+    if (segment == null) return '$code)';
+    return _completeSegmentCode(
+      code,
+      typeMirrorsList.length,
+      importCollector,
+    );
   }
+
+  /// Completes the `ReflectorData` code of a segment: the classes of other
+  /// packages it refers to become `externalTypes`, and their placeholder
+  /// indices the indices after the segment's [typeMirrorCount] type mirrors.
+  Future<String> _completeSegmentCode(
+    String code,
+    int typeMirrorCount,
+    _ImportCollector importCollector,
+  ) async {
+    _InterfaceElementEnhancedSet all = await classes;
+    List<InterfaceElement> externals = all.externalElements.items.toList();
+    const base = _InterfaceElementEnhancedSet.externalIndexBase;
+    code = code.replaceAllMapped(RegExp(r'(?<![\w.])1099\d{9}(?![\w.])'), (
+      Match match,
+    ) {
+      int value = int.parse(match[0]!);
+      if (value < base || value >= base + externals.length) return match[0]!;
+      return '${typeMirrorCount + value - base}';
+    });
+    Iterable<String> externalTypes = externals.map(
+      (InterfaceElement element) =>
+          _dynamicTypeCodeOfClass(element, importCollector),
+    );
+    return '$code, externalTypes: ${_formatAsList('Type', externalTypes)})';
+  }
+
 
   Future<int> _computeTypeIndexBase(
     Element? typeElement,
@@ -2014,7 +2127,7 @@ class _ReflectorDomain {
         // However, if the situation should arise the following approach will
         // work for the anonymous mixin application as well as for the private
         // class.
-        return "const r.FakeType(r'${_qualifiedName(interfaceElement)}')";
+        return "const r.FakeType(r'${_fakeTypeDescription(_qualifiedName(interfaceElement))}')";
       }
       String prefix = importCollector._getPrefix(interfaceElement.library);
       if (interfaceElement.typeParameters.isEmpty) {
@@ -2036,7 +2149,7 @@ class _ReflectorDomain {
               .map((DartType typeArgument) => typeArgument.toString())
               .join(', ');
           return 'const r.FakeType('
-              "r'${_qualifiedName(interfaceElement)}<$arguments>')";
+              "r'${_fakeTypeDescription('${_qualifiedName(interfaceElement)}<$arguments>')}')";
         }
       }
     } else if (dartType is VoidType) {
@@ -2114,7 +2227,7 @@ class _ReflectorDomain {
       if ((interfaceElement is MixinApplication &&
               interfaceElement.declaredName == null) ||
           interfaceElement.isPrivate) {
-        return "const r.FakeType(r'${_qualifiedName(interfaceElement)}')";
+        return "const r.FakeType(r'${_fakeTypeDescription(_qualifiedName(interfaceElement))}')";
       }
       String prefix = importCollector._getPrefix(interfaceElement.library);
       String suffix = type.nullabilitySuffix == NullabilitySuffix.question ? '?' : '';
@@ -2127,7 +2240,7 @@ class _ReflectorDomain {
       // an [InterfaceType], given that it is a member of `classes`. However,
       // the following treatment is benign, and nicer than crashing if there
       // is some exception that we have overlooked.
-      return "const r.FakeType(r'${_qualifiedName(typeDefiningElement)}')";
+      return "const r.FakeType(r'${_fakeTypeDescription(_qualifiedName(typeDefiningElement))}')";
     }
   }
 

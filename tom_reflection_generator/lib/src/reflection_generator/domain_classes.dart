@@ -158,7 +158,20 @@ class _ClassDomain {
   ];
 
   /// Finds all instance members by going through the class hierarchy.
+  /// Segment mode: the instance members this class's segment lists, when
+  /// the runtime composes the rest from a superclass of another segment
+  /// (`_ReflectorDomain._restrictInstanceMembersToSegment`).
+  Iterable<ExecutableElement>? _segmentInstanceMembers;
+
   Iterable<ExecutableElement> get _instanceMembers {
+    Iterable<ExecutableElement>? segmentInstanceMembers =
+        _segmentInstanceMembers;
+    if (segmentInstanceMembers != null) return segmentInstanceMembers;
+    return _allInstanceMembers;
+  }
+
+  /// Every instance member of the class, inherited ones included.
+  Iterable<ExecutableElement> get _allInstanceMembers {
     Map<String, ExecutableElement> helper(InterfaceElement interfaceElement) {
       Map<String, ExecutableElement>? member =
           _reflectorDomain._instanceMemberCache[interfaceElement];

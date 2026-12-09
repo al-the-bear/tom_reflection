@@ -7,6 +7,7 @@ library;
 // ignore_for_file:implementation_imports
 
 import 'dart:async' show unawaited;
+import 'dart:convert' show utf8;
 import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:analyzer/dart/analysis/session.dart';
@@ -23,6 +24,7 @@ import 'package:analyzer/source/source.dart';
 import 'package:analyzer/src/dart/element/element.dart';
 import 'package:analyzer/src/dart/analysis/session.dart';
 import 'package:analyzer/src/dart/element/type.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dart_style/dart_style.dart';
 import 'package:logging/logging.dart';
 import 'package:pub_semver/pub_semver.dart' as semver;
@@ -47,6 +49,7 @@ part 'metadata_extractor.dart';
 part 'mixin_application.dart';
 part 'reflection_world.dart';
 part 'reflector_domain.dart';
+part 'segment.dart';
 part 'type_descriptors.dart';
 part 'utility_classes.dart';
 
@@ -866,6 +869,12 @@ class GeneratorImplementation {
     for (_ReflectorDomain domain in domains.values) {
       domain._world = world;
     }
+    world.globallyQuantifiedReflectors = {
+      for (List<InterfaceElement> reflectors in globalPatterns.values)
+        ...reflectors,
+      for (List<InterfaceElement> reflectors in globalMetadata.values)
+        ...reflectors,
+    };
     return world;
   }
 
@@ -1385,61 +1394,15 @@ class GeneratorImplementation {
       () => world.generateCode(suppressedWarnings),
     );
 
-    // Resolve every collected library's import URI and its current
-    // (encounter-order) prefix index. Encounter order is not stable across
-    // environments, so we renumber the prefixes by URI below to keep the
-    // emitted output byte-identical regardless of discovery order.
-    final uriByOldIndex = <int, String>{};
-    final uriByLibrary = <LibraryElement, String>{};
-    final remap = await timedPhase(TimingPhase.importCollection, () async {
-      for (LibraryElement library in world.importCollector._libraries) {
-        final prefix = world.importCollector._getPrefix(library);
-        if (prefix.isEmpty) continue;
-        final uri = library == world.entryPointLibrary
-            ? Uri.parse(originalEntryPointFilename)
-            : await _getImportUri(library, _resolver, generatedLibraryId);
-        // Strip the trailing period: "prefix3." -> index 3.
-        final oldIndex = int.parse(
-          prefix.substring('prefix'.length, prefix.length - 1),
-        );
-        uriByOldIndex[oldIndex] = uri.toString();
-        uriByLibrary[library] = uri.toString();
-      }
-
-      // Deterministic prefix numbering (sorted by URI).
-      return deterministicPrefixRemap(uriByOldIndex);
-    });
-    code = timedPhaseSync(
-      TimingPhase.importCollection,
-      () => applyPrefixRemap(code, remap),
+    final withImports = await _withImports(
+      world,
+      code,
+      generatedLibraryId,
+      originalEntryPointFilename,
     );
-
-    var imports = <String>[];
-    for (final entry in uriByLibrary.entries) {
-      final prefix = world.importCollector._getPrefix(entry.key);
-      final oldIndex = int.parse(prefix.substring('prefix'.length, prefix.length - 1));
-      final newIndex = remap[oldIndex] ?? oldIndex;
-      imports.add("import '${entry.value}' as prefix$newIndex;");
-    }
-    imports.sort();
-
-    // Generate reflection imports based on package name
-    // Original reflection uses different import pattern than tom_reflection
-    String reflectionImports;
-    if (reflectionPackageName == 'reflection') {
-      // Original reflection package uses these imports:
-      reflectionImports = '''
-import 'package:reflection/mirrors.dart' as m;
-import 'package:reflection/src/reflection_builder_based.dart' as r;
-import 'package:reflection/reflection.dart' as r show Reflection;''';
-    } else {
-      // tom_reflection and other packages use the consolidated generated.dart
-      // Use src/reflection/mirrors.dart for 'm' prefix to match the exports in generated.dart:
-      reflectionImports = '''
-import 'package:$reflectionPackageName/src/reflection/mirrors.dart' as m;
-import 'package:$reflectionPackageName/generated.dart' as r;
-import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Reflection;''';
-    }
+    code = withImports.code;
+    final imports = withImports.imports;
+    final reflectionImports = _reflectionImports();
 
     var result =
         '''
@@ -1468,6 +1431,84 @@ void initializeReflection() {
   r.memberSymbolMap = _memberSymbolMap;
 }
 ''';
+    return _formatIfRequested(result);
+  }
+
+  /// [code] with its import prefixes renumbered by import URI, and the
+  /// imports it needs: deterministic whatever order the libraries were met
+  /// in. [entryPointFilename] is how the entry point library is imported; a
+  /// segment has none (null), and imports every library by its URI.
+  Future<({String code, List<String> imports})> _withImports(
+    _ReflectionWorld world,
+    String code,
+    FileId generatedLibraryId,
+    String? entryPointFilename,
+  ) async {
+    // Resolve every collected library's import URI and its current
+    // (encounter-order) prefix index. Encounter order is not stable across
+    // environments, so we renumber the prefixes by URI below to keep the
+    // emitted output byte-identical regardless of discovery order.
+    final uriByOldIndex = <int, String>{};
+    final uriByLibrary = <LibraryElement, String>{};
+    final remap = await timedPhase(TimingPhase.importCollection, () async {
+      for (LibraryElement library in world.importCollector._libraries) {
+        final prefix = world.importCollector._getPrefix(library);
+        if (prefix.isEmpty) continue;
+        final uri =
+            entryPointFilename != null && library == world.entryPointLibrary
+            ? Uri.parse(entryPointFilename)
+            : await _getImportUri(library, _resolver, generatedLibraryId);
+        // Strip the trailing period: "prefix3." -> index 3.
+        final oldIndex = int.parse(
+          prefix.substring('prefix'.length, prefix.length - 1),
+        );
+        uriByOldIndex[oldIndex] = uri.toString();
+        uriByLibrary[library] = uri.toString();
+      }
+
+      // Deterministic prefix numbering (sorted by URI).
+      return deterministicPrefixRemap(uriByOldIndex);
+    });
+    code = timedPhaseSync(
+      TimingPhase.importCollection,
+      () => applyPrefixRemap(code, remap),
+    );
+
+    var imports = <String>[];
+    for (final entry in uriByLibrary.entries) {
+      final prefix = world.importCollector._getPrefix(entry.key);
+      final oldIndex = int.parse(prefix.substring('prefix'.length, prefix.length - 1));
+      final newIndex = remap[oldIndex] ?? oldIndex;
+      imports.add("import '${entry.value}' as prefix$newIndex;");
+    }
+    imports.sort();
+    return (code: code, imports: imports);
+  }
+
+  /// The imports of the reflection runtime every generated library has.
+  String _reflectionImports() {
+    // Generate reflection imports based on package name
+    // Original reflection uses different import pattern than tom_reflection
+    String reflectionImports;
+    if (reflectionPackageName == 'reflection') {
+      // Original reflection package uses these imports:
+      reflectionImports = '''
+import 'package:reflection/mirrors.dart' as m;
+import 'package:reflection/src/reflection_builder_based.dart' as r;
+import 'package:reflection/reflection.dart' as r show Reflection;''';
+    } else {
+      // tom_reflection and other packages use the consolidated generated.dart
+      // Use src/reflection/mirrors.dart for 'm' prefix to match the exports in generated.dart:
+      reflectionImports = '''
+import 'package:$reflectionPackageName/src/reflection/mirrors.dart' as m;
+import 'package:$reflectionPackageName/generated.dart' as r;
+import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Reflection;''';
+    }
+    return reflectionImports;
+  }
+
+  /// [result], formatted when the build asked for it.
+  String _formatIfRequested(String result) {
     if (_formatted) {
       var languageVersion =
           _getFormatterLanguageVersion() ?? DartFormatter.latestLanguageVersion;
@@ -1590,6 +1631,110 @@ void initializeReflection() {
       }
     }
   }
+
+  /// Builds the reflection segment of the package [packageName]: for every
+  /// reflector that covers its classes (and can have a segment), the data of
+  /// the classes declared in the package, referring to the covered classes
+  /// of other packages by `Type`; and the segment's manifest.
+  ///
+  /// [packageLibraries] are the package's libraries (`lib/`), from which the
+  /// covered classes are found as an entry point's would be;
+  /// [visibleLibraries] are those and every library they reach.
+  /// [generatedLibraryId] is the segment library to write, [manifestPath] the
+  /// manifest's path recorded in it.
+  Future<GeneratedSegment> buildSegmentLibrary(
+    LibraryResolver resolver,
+    String packageName,
+    FileId generatedLibraryId,
+    List<LibraryElement> packageLibraries,
+    List<LibraryElementImpl> visibleLibraries,
+    SegmentFingerprintInputs fingerprintInputs,
+    bool formatted,
+    List<WarningKind> suppressedWarnings,
+  ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
+    _formatted = formatted;
+    _suppressedWarnings = suppressedWarnings;
+    _resolver = resolver;
+    _libraries = visibleLibraries;
+    for (LibraryElement library in _libraries) {
+      _librariesByName[library.nameOrUnknown] = library;
+    }
+    LibraryElement? reflectionLibrary =
+        _librariesByName[reflectionPackageName] ??
+        _librariesByName['$reflectionPackageName.$reflectionPackageName'];
+    if (reflectionLibrary == null || packageLibraries.isEmpty) {
+      return const GeneratedSegment('', '', {});
+    }
+    reflectionLibrary = await _resolvedLibraryOf(reflectionLibrary);
+    final LibraryElement worldReflectionLibrary = reflectionLibrary;
+    _ReflectionWorld? world = await timedPhase(
+      TimingPhase.worldComputation,
+      () => _computeWorld(
+        worldReflectionLibrary,
+        packageLibraries.first,
+        generatedLibraryId,
+      ),
+    );
+    if (world == null) {
+      throw StateError(
+        'The reflection world of package $packageName could not be '
+        'computed; see the errors above.',
+      );
+    }
+    var segment = _SegmentScope(packageName);
+    _SegmentCode segmentCode = await timedPhase(
+      TimingPhase.mirrorGeneration,
+      () => _generateSegmentCode(world, segment, suppressedWarnings),
+    );
+    final withImports = await _withImports(
+      world,
+      segmentCode.code,
+      generatedLibraryId,
+      null,
+    );
+    String library =
+        """
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// The reflection segment of package:$packageName, generated by
+// tom_reflection_generator. It holds the reflection data of the classes
+// declared in this package; classes of other packages are referred to by
+// their Type. Register it with `r.registerReflectionData(reflectionSegment,
+// memberSymbolMap: reflectionSegmentMemberSymbols,
+// segment: reflectionSegmentName)`; it never initializes reflection itself.
+// Its fingerprint is in ${path.posix.basenameWithoutExtension(generatedLibraryId.path)}.manifest.yaml beside it.
+import 'dart:core';
+${withImports.imports.join('\n')}
+
+// ignore_for_file: camel_case_types
+// ignore_for_file: implementation_imports
+// ignore_for_file: prefer_adjacent_string_concatenation
+// ignore_for_file: prefer_collection_literals
+// ignore_for_file: unnecessary_const
+// ignore_for_file: unused_import
+// ignore_for_file: sdk_version_since
+
+${_reflectionImports()}
+
+/// The name this segment is registered under.
+const reflectionSegmentName = '$packageName';
+
+${withImports.code}
+
+/// The segment's share of the member-symbol map.
+final Map<Symbol, String>? reflectionSegmentMemberSymbols = ${segmentCode.memberSymbolMap};
+""";
+    String manifest = _segmentManifest(
+      packageName: packageName,
+      segmentPath: generatedLibraryId.path,
+      inputs: fingerprintInputs,
+      code: segmentCode,
+    );
+    return GeneratedSegment(
+      _formatIfRequested(library),
+      manifest,
+      segmentCode.excludedReflectors,
+    );
+  });
 
   /// Returns a constant resolved version of the given [libraryElement].
   Future<LibraryElement> _resolvedLibraryOf(

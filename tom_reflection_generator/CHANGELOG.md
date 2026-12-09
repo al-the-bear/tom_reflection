@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added — a package's reflection segment and its manifest
+
+With `reflection_segment: true` (in `build.yaml` builder options or the
+`buildkit.yaml` `tom_reflection_generator:` section) a run also writes
+`lib/src/<package>.reflection_segment.dart` and
+`lib/src/<package>.reflection_segment.manifest.yaml`. The segment holds, per
+reflector, the classes declared in the package; covered classes of other
+packages are referred to by `Type` (`externalTypes`), members a class inherits
+from another package's class are left to the runtime to compose, mixin
+applications carry the package in their `FakeType` names, and reflectors with
+`subtypeQuantifyCapability` or a global quantifier get no segment. It exports
+`reflectionSegment`, `reflectionSegmentMemberSymbols` and
+`reflectionSegmentName` for `registerReflectionData` and never initializes
+reflection. The manifest records the fingerprint: format version, generator
+and runtime versions, a hash of the package's sources, the foreign declarations
+the segment depends on, and per reflector its identity, capabilities, classes
+and foreign types. `--check` reports a stale or missing segment like a stale
+seed. Requires tom_reflection 1.1.0. Whole-program generation is unchanged.
+
 ## 1.11.0
 
 ### Changed — path dependencies come from the summary cache, keyed by content

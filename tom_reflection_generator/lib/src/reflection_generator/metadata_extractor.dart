@@ -274,6 +274,7 @@ Future<String?> _processAnnotation(
   // Add the annotation's library to the import collector
   LibraryElement annotationLibrary = annotationNodeElement.library!;
   importCollector._addLibrary(annotationLibrary);
+  importCollector._noteReference(annotationNodeElement);
   String prefix = importCollector._getPrefix(annotationLibrary);
   
   ArgumentList? annotationNodeArguments = annotationNode.arguments;

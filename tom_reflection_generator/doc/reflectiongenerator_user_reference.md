@@ -155,6 +155,7 @@ dart run build_runner build --delete-conflicting-outputs
 | `generate_for` | List\<String\> | **required** | Glob patterns for input files |
 | `formatted` | bool | `true` | Format generated code |
 | `extension` | String | `.reflection.dart` | Output file extension |
+| `reflection_segment` | bool | `false` | Also write the package's reflection segment (`lib/src/<package>.reflection_segment.dart`) and its manifest (§ 8.3) |
 
 ### 6.2 Standalone CLI Options
 
@@ -211,22 +212,48 @@ lib/
 
 ### 8.2 Output Content
 
+A generated `.reflection.dart` is a library of its own, not a part: it imports
+the libraries whose classes it mirrors, defines the reflection data as one map
+from each reflector to its `ReflectorData`, and an `initializeReflection()`
+that installs it:
+
 ```dart
 // GENERATED CODE - DO NOT MODIFY BY HAND
+import 'user.dart' as prefix0;
+import 'package:tom_reflection/generated.dart' as r;
 
-part of 'user.dart';
+final _data = <r.Reflection, r.ReflectorData>{
+  const prefix0.MyReflector(): r.ReflectorData(/* mirrors, types, ... */),
+};
 
-// Reflection metadata for User class
-class _$UserMirror extends ClassMirror {
-  @override
-  String get simpleName => 'User';
-  
-  @override
-  List<DeclarationMirror> get declarations => [
-    // ... property and method mirrors
-  ];
+void initializeReflection() {
+  r.data = _data;
+  r.memberSymbolMap = _memberSymbolMap;
 }
 ```
+
+The entry point calls `initializeReflection()` first in `main`.
+
+### 8.3 Reflection Segments
+
+With `reflection_segment: true` a run in a package also writes its
+**reflection segment** and its **manifest**:
+
+- `lib/src/<package>.reflection_segment.dart` — the reflection data of the
+  classes declared in the package (`reflectionSegment`,
+  `reflectionSegmentMemberSymbols`, `reflectionSegmentName`); classes of other
+  packages are referred to by `Type`, and a class's members inherited from
+  another package's class are composed by the runtime. It never initializes
+  reflection: a program registers it with `registerReflectionData`
+  (tom_reflection 1.1.0).
+- `lib/src/<package>.reflection_segment.manifest.yaml` — its fingerprint:
+  format version, generator and runtime versions, a hash of the package's
+  sources, the foreign declarations it depends on, and per reflector its
+  identity, capabilities, classes and the foreign `Type`s it refers to.
+
+A reflector with `subtypeQuantifyCapability` or a global quantifier gets no
+segment. `--check` reports a stale or missing segment like a stale seed. The
+full description: `doc/reflection_generator.md` § Reflection Segments.
 
 ---
 

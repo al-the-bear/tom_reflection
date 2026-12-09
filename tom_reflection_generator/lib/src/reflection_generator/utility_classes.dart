@@ -69,7 +69,45 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
       <InterfaceElement, MixinApplication>{};
   bool _unmodifiable = false;
 
+  /// Segment mode ([restrictToSegment]): whether a class belongs to the
+  /// segment's package; null for a whole program.
+  bool Function(InterfaceElement)? _segmentOwns;
+
+  /// Segment mode: the classes of the segment's package, in the order they
+  /// were added. Iteration, [length] and [domains] show these.
+  Enumerator<InterfaceElement>? _ownElements;
+
+  /// Segment mode: the covered classes of other packages referred to so far,
+  /// by [indexOf]; their indices are placeholders until the segment's own
+  /// type mirrors are counted ([externalIndexBase]).
+  final Enumerator<InterfaceElement> externalElements =
+      Enumerator<InterfaceElement>();
+
   _InterfaceElementEnhancedSet(this.reflectorDomain);
+
+  /// The covered classes as the emitter sees them: all of them for a whole
+  /// program, those of the segment's package in segment mode.
+  Iterable<InterfaceElement> get _visible =>
+      _ownElements?.items ?? interfaceElements.items;
+
+  /// Switches to segment mode: from now on iteration, [length] and [domains]
+  /// show only the classes [owns] accepts, while [contains], [superclassOf]
+  /// and [domainOf] still answer for every covered class, and [indexOf] maps
+  /// a covered class of another package to a placeholder index
+  /// ([externalIndexBase] + its position in [externalElements]), or to
+  /// `noCapabilityIndex` when no `Type` can name it ([isReferenceable]).
+  void restrictToSegment(bool Function(InterfaceElement) owns) {
+    _segmentOwns = owns;
+    _ownElements = Enumerator<InterfaceElement>();
+    interfaceElements.items.where(owns).forEach(_ownElements!.add);
+  }
+
+  /// Whether a class of another package can be referred to by its `Type`:
+  /// an anonymous mixin application or a private class has none another
+  /// library can write (their mirrors carry a `FakeType`).
+  static bool isReferenceable(InterfaceElement element) =>
+      !(element is MixinApplication && element.declaredName == null) &&
+      !element.isPrivate;
 
   void makeUnmodifiable() {
     // A very simple implementation, just enough to help spotting cases
@@ -81,7 +119,7 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
 
   @override
   Iterable<T> map<T>(T Function(InterfaceElement) f) =>
-      interfaceElements.items.map<T>(f);
+      _visible.map<T>(f);
 
   @override
   Set<R> cast<R>() {
@@ -91,7 +129,7 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
 
   @override
   Iterable<InterfaceElement> where(bool Function(InterfaceElement) f) {
-    return interfaceElements.items.where(f);
+    return _visible.where(f);
   }
 
   @override
@@ -105,66 +143,66 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
 
   @override
   Iterable<T> expand<T>(Iterable<T> Function(InterfaceElement) f) {
-    return interfaceElements.items.expand<T>(f);
+    return _visible.expand<T>(f);
   }
 
   @override
   void forEach(void Function(InterfaceElement) f) =>
-      interfaceElements.items.forEach(f);
+      _visible.forEach(f);
 
   @override
   InterfaceElement reduce(
     InterfaceElement Function(InterfaceElement, InterfaceElement) combine,
   ) {
-    return interfaceElements.items.reduce(combine);
+    return _visible.reduce(combine);
   }
 
   @override
   T fold<T>(T initialValue, T Function(T, InterfaceElement) combine) {
-    return interfaceElements.items.fold<T>(initialValue, combine);
+    return _visible.fold<T>(initialValue, combine);
   }
 
   @override
   bool every(bool Function(InterfaceElement) f) =>
-      interfaceElements.items.every(f);
+      _visible.every(f);
 
   @override
   String join([String separator = '']) =>
-      interfaceElements.items.join(separator);
+      _visible.join(separator);
 
   @override
-  bool any(bool Function(InterfaceElement) f) => interfaceElements.items.any(f);
+  bool any(bool Function(InterfaceElement) f) => _visible.any(f);
 
   @override
   List<InterfaceElement> toList({bool growable = true}) {
-    return interfaceElements.items.toList(growable: growable);
+    return _visible.toList(growable: growable);
   }
 
   @override
-  int get length => interfaceElements.items.length;
+  int get length => _visible.length;
 
   @override
-  bool get isEmpty => interfaceElements.items.isEmpty;
+  bool get isEmpty => _visible.isEmpty;
 
   @override
-  bool get isNotEmpty => interfaceElements.items.isNotEmpty;
+  bool get isNotEmpty => _visible.isNotEmpty;
 
   @override
   Iterable<InterfaceElement> take(int count) =>
-      interfaceElements.items.take(count);
+      _visible.take(count);
 
   @override
   Iterable<InterfaceElement> takeWhile(bool Function(InterfaceElement) test) {
-    return interfaceElements.items.takeWhile(test);
+    return _visible.takeWhile(test);
   }
 
   @override
   Iterable<InterfaceElement> skip(int count) =>
-      interfaceElements.items.skip(count);
+      _visible.skip(count);
 
   @override
   Iterable<InterfaceElement> skipWhile(bool Function(InterfaceElement) test) {
-    return interfaceElements.items.skipWhile(test);
+    return _visible.skipWhile(test);
   }
 
   @override
@@ -176,20 +214,20 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
   }
 
   @override
-  InterfaceElement get first => interfaceElements.items.first;
+  InterfaceElement get first => _visible.first;
 
   @override
-  InterfaceElement get last => interfaceElements.items.last;
+  InterfaceElement get last => _visible.last;
 
   @override
-  InterfaceElement get single => interfaceElements.items.single;
+  InterfaceElement get single => _visible.single;
 
   @override
   InterfaceElement firstWhere(
     bool Function(InterfaceElement) test, {
     InterfaceElement Function()? orElse,
   }) {
-    return interfaceElements.items.firstWhere(test, orElse: orElse);
+    return _visible.firstWhere(test, orElse: orElse);
   }
 
   @override
@@ -197,7 +235,7 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
     bool Function(InterfaceElement) test, {
     InterfaceElement Function()? orElse,
   }) {
-    return interfaceElements.items.lastWhere(test, orElse: orElse);
+    return _visible.lastWhere(test, orElse: orElse);
   }
 
   @override
@@ -205,15 +243,15 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
     bool Function(InterfaceElement) test, {
     InterfaceElement Function()? orElse,
   }) {
-    return interfaceElements.items.singleWhere(test);
+    return _visible.singleWhere(test);
   }
 
   @override
   InterfaceElement elementAt(int index) =>
-      interfaceElements.items.elementAt(index);
+      _visible.elementAt(index);
 
   @override
-  Iterator<InterfaceElement> get iterator => interfaceElements.items.iterator;
+  Iterator<InterfaceElement> get iterator => _visible.iterator;
 
   @override
   bool contains(Object? value) => interfaceElements.items.contains(value);
@@ -223,6 +261,9 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
     assert(!_unmodifiable);
     if (!_isCoverable(value)) return false;
     bool result = interfaceElements.add(value);
+    if (result && (_segmentOwns?.call(value) ?? false)) {
+      _ownElements!.add(value);
+    }
     if (result) {
       assert(!elementToDomain.containsKey(value));
       elementToDomain[value] = _createClassDomain(value, reflectorDomain);
@@ -282,7 +323,7 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
   @override
   void removeWhere(bool Function(InterfaceElement) test) {
     var toRemove = <InterfaceElement>{};
-    for (InterfaceElement classElement in interfaceElements.items) {
+    for (InterfaceElement classElement in _visible) {
       if (test(classElement)) toRemove.add(classElement);
     }
     removeAll(toRemove);
@@ -362,10 +403,32 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
   /// Returns the index of the given [classElement] if it is contained
   /// in this [_InterfaceElementEnhancedSet], otherwise [null].
   int? indexOf(Object classElement) {
-    return interfaceElements.indexOf(classElement);
+    Enumerator<InterfaceElement>? ownElements = _ownElements;
+    if (ownElements == null) return interfaceElements.indexOf(classElement);
+    int? own = ownElements.indexOf(classElement);
+    if (own != null) return own;
+    if (classElement is! InterfaceElement || !contains(classElement)) {
+      return null;
+    }
+    if (!isReferenceable(classElement)) return constants.noCapabilityIndex;
+    externalElements.add(classElement);
+    return externalIndexBase + externalElements.indexOf(classElement)!;
   }
 
-  Iterable<_ClassDomain> get domains => elementToDomain.values;
+  /// The first placeholder index of a class of another package; replaced by
+  /// its index in `ReflectorData.externalTypes` (counted from the segment's
+  /// type mirrors) once the segment's code is complete. Far beyond any real
+  /// index or descriptor, so a placeholder is never mistaken for one.
+  static const int externalIndexBase = 1099511627776; // 2^40
+
+  Iterable<_ClassDomain> get domains {
+    bool Function(InterfaceElement)? owns = _segmentOwns;
+    if (owns == null) return elementToDomain.values;
+    return [
+      for (InterfaceElement element in _ownElements!.items)
+        elementToDomain[element]!,
+    ];
+  }
 }
 
 /// Used to bundle a [DartType] with information about whether it should be

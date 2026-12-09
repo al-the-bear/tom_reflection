@@ -1,0 +1,9 @@
+name: seg_app
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.0.0
+dependencies:
+  seg_base:
+    path: ../seg_base
+  tom_reflection: 1.1.0

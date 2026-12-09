@@ -465,6 +465,7 @@ Future<String> _processInstanceCreation(
     resolver,
   )) {
     importCollector._addLibrary(libraryOfConstructor);
+    importCollector._noteReference(constructorName.element);
 
     // Rebuild the invocation from its parts rather than re-using its source
     // text, for the same reason `typeAnnotationHelper` does: source text
@@ -545,6 +546,7 @@ Future<String> _processIdentifier(
         resolver,
       )) {
     importCollector._addLibrary(elementLibrary);
+    importCollector._noteReference(element);
     String prefix = importCollector._getPrefix(elementLibrary);
     
     // Handle class members (static fields, etc.)

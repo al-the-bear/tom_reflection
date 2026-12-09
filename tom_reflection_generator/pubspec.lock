@@ -138,7 +138,7 @@ packages:
     source: hosted
     version: "1.15.1"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
@@ -613,10 +613,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_reflection
-      sha256: "75a766b3e5e3a4a3f8c2ce8778237ab313990c0a0bcd28a7b9ca6915ac1a959a"
+      sha256: "91c3270bbc165ef7273c5e6b309c21e0aeafd538d5d5ae65dbf6dd493132bf1a"
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.1"
+    version: "1.1.0"
   typed_data:
     dependency: transitive
     description:

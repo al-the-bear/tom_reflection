@@ -140,6 +140,100 @@ deliberate: normalising first would mean guessing which differences are benign,
 and a wrong guess hides exactly what this exists to catch. Regenerating settles
 it permanently.
 
+## Reflection Segments
+
+A package can have a **reflection segment**: the reflection data of the
+classes declared in it, generated once and committed with the package, for a
+program to register beside the segments of its other packages
+(tom_reflection 1.1.0, `registerReflectionData`). A package opts in under the
+generator's options:
+
+```yaml
+# build.yaml
+targets:
+  $default:
+    builders:
+      tom_reflection_generator:reflection_generator:
+        options:
+          reflection_segment: true
+```
+
+or `reflection_segment: true` in the `tom_reflection_generator:` section of
+`buildkit.yaml`. A run in the package (`dart run tom_reflection_generator`)
+then writes, besides its configured targets:
+
+| File | What it is |
+| ---- | ---------- |
+| `lib/src/<package>.reflection_segment.dart` | The segment library: `reflectionSegment` (per reflector its `ReflectorData`), `reflectionSegmentMemberSymbols` and `reflectionSegmentName`. It never calls `initializeReflection()`. |
+| `lib/src/<package>.reflection_segment.manifest.yaml` | The manifest: the segment's fingerprint. No library imports it, so it never reaches a binary. |
+
+Both are inside `lib/` so pub ships them, and under `src/` so they are not the
+package's public API.
+
+### What a segment holds
+
+- **The package's classes only.** For each reflector that covers classes
+  declared in the package (annotated ones, and those its quantifiers reach),
+  their class mirrors. A covered class of another package is never emitted:
+  the segment refers to it by its `Type` (`externalTypes`), as a superclass,
+  an interface, a mixin, the type of a field, parameter or return value, or a
+  type argument. A private class or an anonymous mixin application of another
+  package has no `Type` another library can write; it is treated as not
+  covered.
+- **Per class, the members its segment can list.** A class's instance members
+  stop where its superclass chain reaches a covered class of another package:
+  the runtime composes the rest from that class's segment, by name, overrides
+  winning. Without type relations a class keeps all its members.
+- **Mixin applications** belong to the segment of the class whose superclass
+  they are; their `FakeType` names carry the segment's package
+  (`..Base with .Greeting@my_package`).
+- **No whole-program reflectors.** A reflector with `subtypeQuantifyCapability`
+  or a `GlobalQuantifyCapability` / `GlobalQuantifyMetaCapability` covers
+  classes because of something elsewhere in the program; it gets no segment,
+  and the run says so (`No segment for …`). The manifest lists it under
+  `excludedReflectors`.
+
+A program registers the segments of its packages:
+
+```dart
+import 'package:tom_reflection/generated.dart' as r;
+import 'package:my_package/src/my_package.reflection_segment.dart' as mine;
+
+void main() {
+  r.registerReflectionData(
+    mine.reflectionSegment,
+    memberSymbolMap: mine.reflectionSegmentMemberSymbols,
+    segment: mine.reflectionSegmentName,
+  );
+}
+```
+
+A class of another package a segment refers to must be in a registered
+segment too: using the reference otherwise raises a `NoSuchCapabilityError`
+naming the class and the segment, and its members are not composed into the
+classes extending it. Registering the missing segment later is enough.
+
+### The manifest
+
+| Key | What it records |
+| --- | --------------- |
+| `formatVersion` | The manifest format (1). Raised only when an old reader could misread a new manifest. |
+| `package`, `segment` | The package and the segment library's path. |
+| `generatorVersion`, `runtimeVersion` | This generator's version and the `tom_reflection` version the package resolves. |
+| `sourcesHash` | SHA-256 of the package's contributing sources: every `.dart` file under `lib/` except generated reflection files, with its path. |
+| `foreignDeclarations`, `foreignDeclarationsHash` | The declarations of other packages the segment's code depends on (the mixins its classes apply, the constants and constructors its default values and metadata name), each with a hash of what the segment relies on (a mixin's member signatures, a constant's value); and one hash over them. A changed foreign constant changes the manifest though the package's own sources did not. |
+| `reflectors` | Per reflector: its identity (declaring library URI + class name), its capabilities and their hash, the classes the segment covers (library URI + name), and the foreign `Type`s it refers to. |
+| `excludedReflectors` | The reflectors that got no segment, with the reason. |
+
+Every list is sorted and no line names a host, a path outside the package or a
+time, so two runs write the same bytes, wherever the package is checked out.
+
+### Checking a segment
+
+`--check` compares the segment and its manifest with what the generator emits
+now, as it does for a seed: a stale or missing one is reported `STALE` and
+fails the run.
+
 ## Diagnostics
 
 A run that writes a file has not necessarily written a *complete* one. When the
@@ -299,6 +393,7 @@ targets:
 | `capabilities` | List | Reflection capabilities to include |
 | `exclude` | List | Patterns to exclude |
 | `extension` | String | Output file extension |
+| `reflection_segment` | bool | Also write the package's reflection segment and manifest (see [Reflection Segments](#reflection-segments)) |
 
 ## File Processing
 

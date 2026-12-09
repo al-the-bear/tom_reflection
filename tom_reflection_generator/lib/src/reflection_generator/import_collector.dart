@@ -35,4 +35,13 @@ class _ImportCollector {
   }
 
   Iterable<LibraryElement> get _libraries => _mapping.keys;
+
+  /// The declarations generated constant code refers to by name: the
+  /// constants and constructors of default values and metadata. A segment's
+  /// manifest fingerprints those of other packages.
+  final Set<Element> _referencedDeclarations = <Element>{};
+
+  void _noteReference(Element? element) {
+    if (element != null) _referencedDeclarations.add(element);
+  }
 }

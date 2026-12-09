@@ -54,8 +54,9 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
     // positional args > buildkit.yaml section > build.yaml fallback).
     final resolved = _resolveTargets(projectPath, args);
 
-    // Skip-success when the project opts out (no targets from any source).
-    if (resolved.targets.isEmpty) {
+    // Skip-success when the project opts out (no targets from any source and
+    // no reflection segment).
+    if (resolved.targets.isEmpty && !resolved.segment) {
       if (verbose) {
         print('  ${context.relativePath}: no reflection targets, skipping');
       }
@@ -85,6 +86,7 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
           checkOnly: checkOnly,
           dryRun: args.dryRun,
           timings: _flag(args, 'timings'),
+          segment: resolved.segment,
         ),
       );
 
@@ -208,16 +210,17 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
       );
     }
 
-    // Target source 3: build.yaml fallback.
+    // Target source 3: build.yaml fallback. Read always: it may opt into a
+    // reflection segment beside configured targets.
+    final buildYaml = _buildYamlFallback(
+      projectPath,
+      args,
+      verbose: args.verbose,
+    );
     String? buildYamlExtension;
     if (targets.isEmpty) {
-      final fallback = _buildYamlFallback(
-        projectPath,
-        args,
-        verbose: args.verbose,
-      );
-      targets = anchorConfigTargets(projectPath, fallback.patterns);
-      buildYamlExtension = fallback.extension;
+      targets = anchorConfigTargets(projectPath, buildYaml.patterns);
+      buildYamlExtension = buildYaml.extension;
     }
 
     final outputExtension =
@@ -232,6 +235,9 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
       outputExtension: outputExtension,
       useAllCapabilities: cliUseAll || configUseAll,
       allMode: allMode,
+      // A package's reflection segment, opted into in either configuration
+      // file; positional targets on the command line do not turn it off.
+      segment: toolOptions['reflection_segment'] == true || buildYaml.segment,
     );
   }
 
@@ -261,7 +267,11 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
     final options = extractBuilderOptions(yaml);
     final extension = _normalizeExtension(options['extension'] as String?);
 
-    return _BuildYamlFallback(patterns: patterns, extension: extension);
+    return _BuildYamlFallback(
+      patterns: patterns,
+      extension: extension,
+      segment: options['reflection_segment'] == true,
+    );
   }
 }
 
@@ -309,6 +319,7 @@ class _ResolvedTargets {
     required this.outputExtension,
     required this.useAllCapabilities,
     required this.allMode,
+    required this.segment,
   });
 
   final List<String> targets;
@@ -316,14 +327,25 @@ class _ResolvedTargets {
   final String outputExtension;
   final bool useAllCapabilities;
   final bool allMode;
+
+  /// Whether the project generates its reflection segment
+  /// (`reflection_segment: true`).
+  final bool segment;
 }
 
 /// Patterns and optional extension override loaded from a `build.yaml`.
 class _BuildYamlFallback {
-  const _BuildYamlFallback({required this.patterns, required this.extension});
+  const _BuildYamlFallback({
+    required this.patterns,
+    required this.extension,
+    this.segment = false,
+  });
 
   final List<String> patterns;
   final String? extension;
+
+  /// `reflection_segment: true` among the builder options.
+  final bool segment;
 }
 
 /// Creates the executor map for the reflection generator tool.

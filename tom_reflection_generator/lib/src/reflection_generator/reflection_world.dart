@@ -18,6 +18,11 @@ class _ReflectionWorld {
   /// to the corresponding strings.
   final Set<String> memberNames = <String>{};
 
+  /// The reflectors a `GlobalQuantifyCapability` or
+  /// `GlobalQuantifyMetaCapability` names; they cover classes anywhere in the
+  /// program, so they get no segment.
+  Set<InterfaceElement> globallyQuantifiedReflectors = <InterfaceElement>{};
+
   _ReflectionWorld(
     this.resolver,
     this.libraries,
