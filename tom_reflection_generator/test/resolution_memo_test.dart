@@ -4,7 +4,7 @@
 /// declaring library again for each request was about 90 % of a generation
 /// run (the tom_core Flutter sample: 201 libraries resolved 21,136 times for
 /// `_getDeclarationAst`, 226 resolved 17,262 times for `_getResolvedLibrary`;
-/// reflection_optimization.md § 6.1.1). These tests hold both memos: the
+/// reflection_optimization.md § 3). These tests hold both memos: the
 /// resolver's, which `astNodeFor` and `libraryFor` use, and the generator's,
 /// in front of `_getResolvedLibrary`.
 library;
