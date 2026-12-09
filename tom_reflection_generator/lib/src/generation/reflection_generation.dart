@@ -375,6 +375,10 @@ Future<ReflectionGenerationResult> _generateReflection(
         showCacheStatus: options.showCacheStatus,
         cacheOnlyPackages: options.cacheOnlyPackages,
         log: _summaryStageLog(),
+        // Path dependencies too, keyed by the content of their sources: an
+        // edited dependency gets a new bundle, so the first run after the
+        // edit reads it from its new sources.
+        cachePathDependencies: true,
       ),
     );
     summaryPaths = cacheResult?.summaryPaths;

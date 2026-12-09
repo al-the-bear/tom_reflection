@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.11.0
+
+### Changed — path dependencies come from the summary cache, keyed by content
+
+With the cache on, the path dependencies of a project are summarised too
+(tom_analyzer_shared 0.14.0, `cachePathDependencies`), each keyed by a hash of
+its `pubspec.yaml` and `lib/` sources. A tom_core sample analysed its framework
+packages from source on every run; now it reads their summaries. Measured on
+the tom_core Flutter sample: 16 s to 4.7 s per run, the output byte-identical
+to `--no-cache`.
+
+### Fixed — the first generation after a path dependency changed was stale
+
+An edit to a path dependency now gives it a new summary name, so the first run
+after the edit reads the new sources. `test/path_dependency_edit_test.dart`
+adds a reflected class to a path dependency, generates once and requires the
+class, and compares the result with an uncached run.
+
 ## 1.10.1
 
 ### Fixed — a reflector from a hosted package works with the summary cache

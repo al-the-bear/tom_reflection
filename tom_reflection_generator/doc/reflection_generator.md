@@ -192,9 +192,18 @@ Generation is a function of the sources. In particular it does not depend on
 whether a given dependency happened to be served from the analyzer summary cache
 on this run: where a construct is reachable both from a library's source AST and
 from the element's own serialized data, the generator reads whichever is
-available and emits the same text either way. `--rebuild-cache` and a warm cache
-produce byte-identical output, which is what makes `--check` a meaningful gate
-rather than a report on cache state.
+available and emits the same text either way. `--rebuild-cache`, a warm cache
+and `--no-cache` produce byte-identical output, which is what makes `--check` a
+meaningful gate rather than a report on cache state.
+
+The cache holds hosted and SDK packages, and path dependencies keyed by the
+content of their sources (their `pubspec.yaml` and `lib/`): an edit to a path
+dependency gives it, and every package depending on it, a new summary, so the
+first run after the edit already reads the new sources. Tests hold both:
+`test/path_dependency_edit_test.dart` adds a reflected class to a path
+dependency, generates once and requires the class, and compares the mirror with
+an uncached run's; `test/summary_reflector_test.dart` generates a mirror with
+and without the reflectors' source AST.
 
 ## Timing Breakdown
 

@@ -69,8 +69,9 @@ Examples:
 | --- | --- | --- |
 | **Dart SDK** | `dart_core@{sdk_version}.sum` | `dart:*` libraries from SDK |
 | **Flutter SDK** | `flutter@{flutter_version}.sum` | `package:flutter/*` |
-| **Pub packages** | `{package}@{version}.sum` | From pub.dev or path dependencies with version |
-| **Local packages** | Not cached | Workspace packages without stable versions |
+| **Pub packages** | `{package}@{version}+{closure}.sum` | From pub.dev |
+| **Path packages** | `{package}@path+{content}+{closure}.sum` | Path dependencies, keyed by a hash of their `pubspec.yaml` and `lib/` sources |
+| **The project itself** | Not cached | Analysed from source on every run |
 
 ### Cache Validity
 
@@ -191,8 +192,12 @@ class PackageDependency {
   final String version;
   final String source; // 'hosted', 'git', 'path', 'sdk'
   final String? path; // For path dependencies
-  
-  bool get isCacheable => source == 'hosted' || source == 'sdk';
+  final String? contentHash; // For a path dependency keyed by content
+
+  bool get isCacheable =>
+      source == 'hosted' ||
+      source == 'sdk' ||
+      (source == 'path' && contentHash != null);
 }
 ```
 
