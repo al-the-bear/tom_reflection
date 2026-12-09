@@ -81,9 +81,12 @@ void main() {
       expect(result.failedCount, 0);
       expect(result.processedCount, 1);
     }
+    // The reference the segments are held against is a whole program: not
+    // linked, or it would answer from the same segments it is compared with.
     final whole = await generateReflection(
       projectRoot: app,
       targets: [p.join(app, 'bin', 'whole.dart')],
+      options: const ReflectionGenerationOptions(link: false),
     );
     expect(whole.failedCount, 0);
   });
@@ -184,7 +187,7 @@ void main() {
     expect(segments, await run('bin/whole.dart'));
     expect(
       segments,
-      allOf(
+      allOf([
         contains('child.shared=from base'),
         contains('child.shared.owner=Base'),
         contains('child.who.default=anonymous'),
@@ -192,7 +195,11 @@ void main() {
         contains('mixed.greet=hi'),
         contains('mixed.hello=base'),
         contains('other.id=other'),
-      ),
+        contains('child.parent.reflectedType=Base'),
+        contains('child.parent.type=Base'),
+        contains('child.tags.reflectedType=List<String>'),
+        contains('child.self.reflectedReturnType=Base'),
+      ]),
     );
   }, timeout: const Timeout(Duration(minutes: 3)));
 

@@ -1775,8 +1775,12 @@ class _ReflectorDomain {
       if (dartType.typeArguments.isEmpty) {
         // A plain, non-generic class, may be handled already.
         InterfaceElement interfaceElement = dartType.element;
-        if (classes.contains(interfaceElement)) {
-          return classes.indexOf(interfaceElement)!;
+        int? emitted = classes.typesIndexOf(interfaceElement);
+        if (emitted != null) return emitted;
+        if (classes.contains(interfaceElement) &&
+            !_InterfaceElementEnhancedSet.isReferenceable(interfaceElement)) {
+          // A class of another segment no `Type` can name.
+          return constants.noCapabilityIndex;
         }
       }
       // An instantiation of a generic class, or a non-generic class which is
@@ -1827,10 +1831,15 @@ class _ReflectorDomain {
     }
     if (dartType is InterfaceType) {
       InterfaceElement interfaceElement = dartType.element;
-      if (classes.contains(interfaceElement)) {
-        return classes.indexOf(interfaceElement)!;
+      int? emitted = classes.typesIndexOf(interfaceElement);
+      if (emitted != null) return emitted;
+      if (classes.contains(interfaceElement) &&
+          !_InterfaceElementEnhancedSet.isReferenceable(interfaceElement)) {
+        // A class of another segment no `Type` can name.
+        return constants.noCapabilityIndex;
       }
-      // [dartType] is not present in `classes`, so we must use `reflectedTypes`
+      // [dartType] is not emitted in `classes` (not covered, or covered in
+      // another segment), so we must use `reflectedTypes`
       // and iff it has type arguments we must specify that it should be erased
       // (if there are no type arguments we will use "not erased": erasure
       // makes no difference and we don't want to have two identical copies).

@@ -172,13 +172,17 @@ void main() {
       expect(linked, await run(app, 'whole.dart'));
       expect(
         linked,
-        allOf(
+        allOf([
           contains('annotatedClasses=Animal,Cat,Dog,Object,Puppy\n'),
           contains('Puppy.sound.owner=Dog'),
           contains('Puppy.name=animal'),
           contains('Cat.sound=meow'),
           contains('Animal.superclass=Object'),
-        ),
+          contains('Puppy.pal.reflectedType=Dog'),
+          contains('Puppy.pal.type=Dog'),
+          contains('Puppy.toys.reflectedType=List<String>'),
+          contains('Puppy.mother.reflectedReturnType=Animal'),
+        ]),
       );
     }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -234,8 +238,8 @@ void main() {
       expect(
         report,
         contains(
-          'Puppy.members===,extra,fetch,hashCode,name,noSuchMethod,play,'
-          'runtimeType,sound,toString',
+          'Puppy.members===,extra,fetch,hashCode,mother,name,noSuchMethod,'
+          'pal,pal=,play,runtimeType,sound,toString,toys,toys=',
         ),
       );
       expect(

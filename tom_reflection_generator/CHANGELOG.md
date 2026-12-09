@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.1
+
+### Fixed — reflected types of classes held by another segment
+
+In a segment, and in a seed linked against segments, a field's
+`reflectedType`, a method's `reflectedReturnType` or a parameter's
+`reflectedType` whose type is a class held by another segment answered another
+type of the data (an instantiation such as `List<String>`): the index into
+`ReflectorData.types` was taken from the class's type-mirror index, which
+counts past the data's own type mirrors into `externalTypes`, while `types`
+continues with the reflected types after the emitted classes. Such a class's
+`Type` is now written into `types` as a reflected type. Type mirrors were not
+affected (`VariableMirror.type` answered the right class). Whole-program
+output is unchanged. Regenerate segments and linked seeds written by 1.12.0 or
+1.13.0.
+
 ## 1.13.0
 
 ### Added — `--segment-only`

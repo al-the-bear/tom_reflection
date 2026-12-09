@@ -400,6 +400,18 @@ class _InterfaceElementEnhancedSet implements Set<InterfaceElement> {
     return elementToDomain[classElement]!;
   }
 
+  /// The index of [classElement]'s `Type` in `ReflectorData.types`, which
+  /// lists the [Type] of every class the code emits first: null for a class
+  /// it does not emit. In segment mode a covered class of another package has
+  /// a type mirror index ([indexOf], a placeholder) but no entry in `types`,
+  /// whose entries after the emitted classes are the reflected types: its
+  /// [Type] has to be written there as one of those.
+  int? typesIndexOf(InterfaceElement classElement) {
+    Enumerator<InterfaceElement>? ownElements = _ownElements;
+    if (ownElements == null) return interfaceElements.indexOf(classElement);
+    return ownElements.indexOf(classElement);
+  }
+
   /// Returns the index of the given [classElement] if it is contained
   /// in this [_InterfaceElementEnhancedSet], otherwise [null].
   int? indexOf(Object classElement) {

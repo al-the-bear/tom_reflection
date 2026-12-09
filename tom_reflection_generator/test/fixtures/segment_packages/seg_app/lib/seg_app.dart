@@ -11,6 +11,15 @@ class Child extends Base {
 
   @Marker('who')
   String who({String name = defaultName}) => name;
+
+  /// A member typed by a class of another segment, beside one typed by an
+  /// instantiation the segment writes into its own `types`: their reflected
+  /// types must not be confused.
+  Base? parent;
+
+  List<String> tags = const [];
+
+  Base self() => this;
 }
 
 @segReflector

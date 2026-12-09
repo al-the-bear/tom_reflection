@@ -26,6 +26,13 @@ void report() {
     'child.shared.owner='
     '${childType.instanceMembers['shared']!.owner.simpleName}',
   );
+  final parent = childType.declarations['parent'] as VariableMirror;
+  print('child.parent.reflectedType=${parent.reflectedType}');
+  print('child.parent.type=${parent.type.simpleName}');
+  final tags = childType.declarations['tags'] as VariableMirror;
+  print('child.tags.reflectedType=${tags.reflectedType}');
+  final self = childType.declarations['self'] as MethodMirror;
+  print('child.self.reflectedReturnType=${self.reflectedReturnType}');
   final mixedType = segReflector.reflectType(Mixed) as ClassMirror;
   final mixed = segReflector.reflect(Mixed());
   print('mixed.greet=${mixed.invoke('greet', [])}');
