@@ -44,13 +44,31 @@ class SegmentFingerprintInputs {
   });
 }
 
+/// Which classes and libraries of a reflector's world are emitted, when not
+/// all of them are: the rest is held by segments, and referred to by `Type`.
+abstract class _EmissionScope {
+  /// Whether [element] is emitted here.
+  bool owns(InterfaceElement element);
+
+  /// Whether [library] is emitted here (without a class of it being so).
+  bool ownsLibrary(LibraryElement library);
+
+  /// Appended to the description of a `FakeType` (a mixin application or a
+  /// private class), or null.
+  String? get fakeTypeSuffix;
+}
+
 /// The package a segment is generated for.
-class _SegmentScope {
+class _SegmentScope implements _EmissionScope {
   final String packageName;
 
   _SegmentScope(this.packageName);
 
+  @override
+  String get fakeTypeSuffix => '@$packageName';
+
   /// Whether [library] belongs to the package (`package:<name>/...`).
+  @override
   bool ownsLibrary(LibraryElement library) {
     Uri uri = library.uri;
     return uri.scheme == 'package' &&
@@ -60,6 +78,7 @@ class _SegmentScope {
 
   /// Whether [element] belongs to the package. A mixin application belongs
   /// to the library of the class whose superclass it is.
+  @override
   bool owns(InterfaceElement element) => ownsLibrary(element.library);
 }
 

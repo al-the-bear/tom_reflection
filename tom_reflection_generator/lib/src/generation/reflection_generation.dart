@@ -11,7 +11,7 @@
 /// summary-cache → resolver → collect → process pipeline.
 library;
 
-import 'dart:convert' show utf8;
+import 'dart:convert' show jsonDecode, utf8;
 import 'dart:io';
 
 import 'package:analyzer/dart/element/element.dart';
@@ -46,6 +46,8 @@ class ReflectionGenerationOptions {
     this.timings = false,
     this.pubCachePath,
     this.segment = false,
+    this.link = true,
+    this.hostedPackagesForTesting = const {},
   });
 
   /// Reflection package name whose annotations trigger generation.
@@ -117,6 +119,17 @@ class ReflectionGenerationOptions {
   /// builder options or its `buildkit.yaml` `tom_reflection_generator:`
   /// section. See [processReflectionSegment].
   final bool segment;
+
+  /// Link a program's seed against the reflection segments of the packages
+  /// it reaches (the default): the seed then holds only what no segment
+  /// holds, and registers the segments. False (the CLI `--no-link`)
+  /// generates the whole program, as without segments.
+  final bool link;
+
+  /// Packages to treat as if they came from the pub cache: a stale segment
+  /// of one is left out rather than regenerated. For tests; real hosted
+  /// packages are recognised from the lock.
+  final Set<String> hostedPackagesForTesting;
 }
 
 /// Per-file result of [processReflectionFile].
@@ -470,6 +483,7 @@ Future<ReflectionGenerationResult> _generateReflection(
           : 'Generating reflection for $total target(s)...',
     );
 
+    final linkSession = options.link ? SegmentLinkSession(root, options) : null;
     var index = 0;
     for (final filePath in filesToProcess) {
       index++;
@@ -486,6 +500,7 @@ Future<ReflectionGenerationResult> _generateReflection(
         useAllCapabilities: options.useAllCapabilities,
         checkOnly: options.checkOnly,
         dryRun: dryRun,
+        linkSession: linkSession,
       );
       switch (outcome) {
         case ReflectionFileOutcome.generated:
@@ -513,6 +528,14 @@ Future<ReflectionGenerationResult> _generateReflection(
           );
       }
     }
+
+    // Segments a check found stale: the run fails, naming them.
+    staleFiles.addAll(
+      linkSession?.staleSegmentFiles.map(
+            (path) => p.relative(path, from: root),
+          ) ??
+          const [],
+    );
 
     if (options.segment) {
       index++;
@@ -758,6 +781,7 @@ Future<ReflectionFileOutcome> processReflectionFile(
   bool useAllCapabilities = false,
   bool checkOnly = false,
   bool dryRun = false,
+  SegmentLinkSession? linkSession,
 }) async {
   if (verbose) {
     print('Analyzing: $filePath');
@@ -820,11 +844,26 @@ Future<ReflectionFileOutcome> processReflectionFile(
 
     // Build the mirror library with the specified reflection package name.
     // By default, use capabilities from reflector unless useAllCapabilities set.
-    final builder = GeneratorImplementation(
+    GeneratorImplementation builder() => GeneratorImplementation(
       reflectionPackageName: packageName,
       useAllCapabilities: useAllCapabilities,
     );
-    final generatedSource = await builder.buildMirrorLibrary(
+    String? linkedSource;
+    if (linkSession != null) {
+      linkedSource = await linkSession.linkedSeed(
+        builder,
+        resolver,
+        inputId,
+        outputId,
+        library,
+        visibleLibraries.cast<LibraryElementImpl>(),
+        seedName:
+            '$projectPackageName:${p.posix.joinAll(p.split(relativePath))}',
+      );
+    }
+    final generatedSource =
+        linkedSource ??
+        await builder().buildMirrorLibrary(
       resolver,
       inputId,
       outputId,
@@ -958,6 +997,267 @@ Map<String, dynamic> extractBuilderOptions(YamlMap yaml) {
   }
 
   return options;
+}
+
+/// Links a run's seeds against the reflection segments of the packages they
+/// reach (`ReflectionGenerationOptions.link`).
+///
+/// For a seed it finds the segment manifest of every package in the
+/// program's dependency closure (the packages of the libraries it reaches,
+/// at any depth), checks each fingerprint, and has the generator emit only
+/// what no segment holds. A stale segment of a path package is regenerated in
+/// place first (in check mode it is reported instead, and the seed is
+/// checked as the generation run would write it); a stale segment of a
+/// package from the pub cache is left out with a warning, and its classes go
+/// into the seed. One session serves one run: each package is read, checked
+/// and regenerated at most once.
+class SegmentLinkSession {
+  SegmentLinkSession(this.projectRoot, this.options);
+
+  final String projectRoot;
+  final ReflectionGenerationOptions options;
+
+  /// The segment files a check found stale (segment and manifest).
+  final List<String> staleSegmentFiles = [];
+
+  /// Each package's link once read and checked; null when it has no usable
+  /// segment.
+  final Map<String, SegmentLink?> _links = {};
+
+  Map<String, String>? _packageRoots;
+  Map<String, String>? _packageSources;
+
+  /// The seed of [library] linked against the segments it reaches, or null
+  /// when there is nothing to link (the caller generates the whole program).
+  Future<String?> linkedSeed(
+    GeneratorImplementation Function() builder,
+    LibraryResolver resolver,
+    FileId inputId,
+    FileId outputId,
+    LibraryElement library,
+    List<LibraryElementImpl> visibleLibraries, {
+    required String seedName,
+  }) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final links = await _linksFor(visibleLibraries);
+      if (links.isEmpty) return null;
+      final seed = await builder().buildLinkedMirrorLibrary(
+        resolver,
+        inputId,
+        outputId,
+        library,
+        visibleLibraries,
+        links,
+        seedName,
+        true,
+        const [],
+      );
+      if (seed.nothingLinked) return null;
+      if (seed.stale.isEmpty) return seed.source;
+      for (final entry in seed.stale.entries) {
+        await _handleStale(entry.key, entry.value);
+      }
+    }
+    throw StateError(
+      'The reflection segments linked by $seedName are still stale after '
+      'regenerating them.',
+    );
+  }
+
+  /// The usable segments of the packages [visibleLibraries] belong to.
+  Future<List<SegmentLink>> _linksFor(
+    List<LibraryElementImpl> visibleLibraries,
+  ) async {
+    final packages = <String>{
+      for (final library in visibleLibraries)
+        if (library.uri.scheme == 'package' &&
+            library.uri.pathSegments.isNotEmpty)
+          library.uri.pathSegments.first,
+    }.toList()..sort();
+    final links = <SegmentLink>[];
+    for (final package in packages) {
+      if (!_links.containsKey(package)) {
+        _links[package] = await _readAndCheck(package);
+      }
+      final link = _links[package];
+      if (link != null) links.add(link);
+    }
+    return links;
+  }
+
+  /// Reads [package]'s manifest and checks the parts of its fingerprint that
+  /// need no analysis: the format, the generator version, the package's
+  /// sources and (for a path package) the runtime it resolves. A stale path
+  /// segment is regenerated (or, in check mode, reported); a stale hosted one
+  /// is left out.
+  Future<SegmentLink?> _readAndCheck(String package) async {
+    final root = _rootOf(package);
+    if (root == null) return null;
+    final manifestFile = File(segmentManifestPath(root, package));
+    if (!manifestFile.existsSync()) return null;
+    final hosted = _isHosted(package);
+    final reason = _staleReason(root, package, manifestFile.readAsStringSync());
+    if (reason == null) return _read(package, root, hosted);
+    if (hosted) {
+      stderr.writeln(
+        '  WARNING: the reflection segment of $package (from the pub cache) '
+        'is stale ($reason); its classes are generated into the seed.',
+      );
+      return null;
+    }
+    if (options.checkOnly) {
+      _reportStale(root, package, reason);
+      return _read(package, root, hosted)..acceptedStale = true;
+    }
+    await _regenerate(root, package, reason);
+    return _read(package, root, hosted);
+  }
+
+  /// Handles a link the generator found stale against the program.
+  Future<void> _handleStale(SegmentLink link, String reason) async {
+    final package = link.packageName;
+    if (link.hosted) {
+      stderr.writeln(
+        '  WARNING: the reflection segment of $package (from the pub cache) '
+        'is stale ($reason); its classes are generated into the seed.',
+      );
+      _links[package] = null;
+    } else if (options.checkOnly) {
+      _reportStale(link.packageRoot, package, reason);
+      link.acceptedStale = true;
+    } else {
+      await _regenerate(link.packageRoot, package, reason);
+      _links[package] = _read(package, link.packageRoot, false);
+    }
+  }
+
+  SegmentLink _read(String package, String root, bool hosted) =>
+      SegmentLink.fromManifest(
+        File(segmentManifestPath(root, package)).readAsStringSync(),
+        packageName: package,
+        packageRoot: root,
+        hosted: hosted,
+      );
+
+  void _reportStale(String root, String package, String reason) {
+    stderr.writeln('  STALE segment of $package: $reason');
+    staleSegmentFiles
+      ..add(segmentLibraryPath(root, package))
+      ..add(segmentManifestPath(root, package));
+  }
+
+  /// Why the segment of [package] does not match its sources, or null.
+  String? _staleReason(String root, String package, String manifestYaml) {
+    final YamlMap manifest;
+    try {
+      manifest = loadYaml(manifestYaml) as YamlMap;
+    } on Object catch (e) {
+      return 'its manifest cannot be read ($e)';
+    }
+    if (manifest['formatVersion'] != segmentManifestFormatVersion) {
+      return 'manifest format ${manifest['formatVersion']}, '
+          'this generator writes $segmentManifestFormatVersion';
+    }
+    if (!File(segmentLibraryPath(root, package)).existsSync()) {
+      return 'the segment library is missing';
+    }
+    if (manifest['generatorVersion'] != ReflectionGenVersionInfo.version) {
+      return 'generated by ${manifest['generatorVersion']}, this is '
+          '${ReflectionGenVersionInfo.version}';
+    }
+    if (manifest['sourcesHash'] !=
+        segmentSourcesHash(root, segmentSourceFiles(root))) {
+      return 'its sources changed';
+    }
+    if (!_isHosted(package)) {
+      final runtime = _lockedVersion(root, options.packageName) ?? 'unknown';
+      if (manifest['runtimeVersion'] != runtime) {
+        return 'written for ${options.packageName} '
+            '${manifest['runtimeVersion']}, the package resolves $runtime';
+      }
+    }
+    return null;
+  }
+
+  /// Regenerates the segment of the path package at [root] in place.
+  Future<void> _regenerate(String root, String package, String reason) async {
+    print('  Regenerating the reflection segment of $package ($reason)...');
+    List<String>? summaryPaths;
+    String? sdkSummaryPath;
+    if (!options.noCache) {
+      final cache = await runSummaryCacheStage(
+        root,
+        log: (_) {},
+        cachePathDependencies: true,
+      );
+      summaryPaths = cache?.summaryPaths;
+      sdkSummaryPath = cache?.sdkSummaryPath;
+    }
+    final resolver = await StandaloneLibraryResolver.create(
+      root,
+      librarySummaryPaths: summaryPaths,
+      sdkSummaryPath: sdkSummaryPath,
+      targetFiles: segmentSourceFiles(root),
+    );
+    try {
+      final outcome = await processReflectionSegment(
+        root,
+        resolver,
+        verbose: options.verbose,
+        reflectionPackageName: options.packageName,
+      );
+      if (outcome.outcome == ReflectionFileOutcome.failed) {
+        throw StateError('the reflection segment of $package failed');
+      }
+    } finally {
+      resolver.dispose();
+    }
+  }
+
+  String? _rootOf(String package) {
+    if (_packageRoots == null) _readPackageConfig();
+    return _packageRoots![package];
+  }
+
+  bool _isHosted(String package) {
+    if (options.hostedPackagesForTesting.contains(package)) return true;
+    if (_packageSources == null) _readLock();
+    return _packageSources![package] == 'hosted';
+  }
+
+  void _readPackageConfig() {
+    _packageRoots = {};
+    final config = File(
+      p.join(projectRoot, '.dart_tool', 'package_config.json'),
+    );
+    if (!config.existsSync()) return;
+    final json = jsonDecode(config.readAsStringSync()) as Map<String, dynamic>;
+    final base = Uri.file(p.normalize(p.absolute(config.path)));
+    for (final entry in (json['packages'] as List?) ?? const []) {
+      if (entry is! Map) continue;
+      final name = entry['name'];
+      final rootUri = entry['rootUri'];
+      if (name is! String || rootUri is! String) continue;
+      final rootDir = base.resolve(rootUri);
+      if (rootDir.scheme != 'file') continue;
+      _packageRoots![name] = p.normalize(rootDir.toFilePath());
+    }
+  }
+
+  void _readLock() {
+    _packageSources = {};
+    final lock = File(p.join(projectRoot, 'pubspec.lock'));
+    if (!lock.existsSync()) return;
+    final yaml = loadYaml(lock.readAsStringSync());
+    final packages = yaml is YamlMap ? yaml['packages'] : null;
+    if (packages is! YamlMap) return;
+    for (final entry in packages.entries) {
+      final value = entry.value;
+      if (value is YamlMap) {
+        _packageSources![entry.key as String] = '${value['source']}';
+      }
+    }
+  }
 }
 
 /// The result of [processReflectionSegment].

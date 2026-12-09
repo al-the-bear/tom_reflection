@@ -29,6 +29,7 @@ import 'package:dart_style/dart_style.dart';
 import 'package:logging/logging.dart';
 import 'package:pub_semver/pub_semver.dart' as semver;
 import 'package:path/path.dart' as path;
+import 'package:yaml/yaml.dart' show YamlList, YamlMap, loadYaml;
 import 'encoding_constants.dart' as constants;
 import 'reflection_class_constants.dart' as reflection_class_constants;
 import 'element_capability.dart' as ec;
@@ -49,6 +50,7 @@ part 'metadata_extractor.dart';
 part 'mixin_application.dart';
 part 'reflection_world.dart';
 part 'reflector_domain.dart';
+part 'link.dart';
 part 'segment.dart';
 part 'type_descriptors.dart';
 part 'utility_classes.dart';
@@ -1631,6 +1633,158 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
       }
     }
   }
+
+  /// Builds a program's seed by linking: the reflection data of the classes
+  /// no segment of [links] holds (the program's own classes, classes of
+  /// packages without a segment, SDK classes, and classes a segment's package
+  /// has but its segment does not cover), and an `initializeReflection()`
+  /// that registers every linked segment and then this data.
+  ///
+  /// Reflectors that need the whole program (`subtypeQuantifyCapability`,
+  /// global quantifiers) are generated in full, and their data is removed
+  /// from the segments before registering. When a link's fingerprint does not
+  /// match the program the result names it ([LinkedSeed.stale]) and holds no
+  /// source; when no link holds a class of the program's reflectors it says
+  /// so ([LinkedSeed.nothingLinked]) and the caller generates the whole
+  /// program as without segments. [seedName] names the seed's own data in
+  /// the registry.
+  Future<LinkedSeed> buildLinkedMirrorLibrary(
+    LibraryResolver resolver,
+    FileId inputId,
+    FileId generatedLibraryId,
+    LibraryElement inputLibrary,
+    List<LibraryElementImpl> visibleLibraries,
+    List<SegmentLink> links,
+    String seedName,
+    bool formatted,
+    List<WarningKind> suppressedWarnings,
+  ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
+    const nothingLinked = LinkedSeed._(null, {}, true);
+    _formatted = formatted;
+    _suppressedWarnings = suppressedWarnings;
+    _resolver = resolver;
+    _libraries = visibleLibraries;
+    for (LibraryElement library in _libraries) {
+      _librariesByName[library.nameOrUnknown] = library;
+    }
+    LibraryElement? reflectionLibrary =
+        _librariesByName[reflectionPackageName] ??
+        _librariesByName['$reflectionPackageName.$reflectionPackageName'];
+    if (reflectionLibrary == null || inputLibrary.entryPoint == null) {
+      return nothingLinked;
+    }
+    reflectionLibrary = await _resolvedLibraryOf(reflectionLibrary);
+    final LibraryElement worldReflectionLibrary = reflectionLibrary;
+    _ReflectionWorld? world = await timedPhase(
+      TimingPhase.worldComputation,
+      () => _computeWorld(worldReflectionLibrary, inputLibrary, inputId),
+    );
+    if (world == null) return nothingLinked;
+
+    Map<SegmentLink, String> stale = _staleAgainstWorld(world, links);
+    if (stale.isNotEmpty) return LinkedSeed._(null, stale, false);
+
+    var wholeProgram = <_ReflectorDomain>[];
+    var linked = false;
+    for (_ReflectorDomain domain in world.reflectors) {
+      if (_wholeProgramReason(domain, world.globallyQuantifiedReflectors) !=
+          null) {
+        wholeProgram.add(domain);
+        continue;
+      }
+      String identity = _elementIdentity(domain._reflector);
+      var segmentClasses = <String>{
+        for (SegmentLink link in links) ...?link.classesByReflector[identity],
+      };
+      if (segmentClasses.isEmpty) continue;
+      domain._segment = _LinkScope(segmentClasses, {
+        for (SegmentLink link in links)
+          if (link.classesByReflector.containsKey(identity)) link.packageName,
+      });
+      linked = true;
+    }
+    if (!linked) return nothingLinked;
+
+    String code = await timedPhase(
+      TimingPhase.mirrorGeneration,
+      () => world.generateCode(suppressedWarnings),
+    );
+    var sortedLinks = [...links]
+      ..sort((a, b) => a.packageName.compareTo(b.packageName));
+    // Before the imports are collected: removing a whole-program reflector's
+    // data from a segment names the reflector.
+    var registrations = <String>[];
+    for (var i = 0; i < sortedLinks.length; i++) {
+      SegmentLink link = sortedLinks[i];
+      var data = 'segment$i.reflectionSegment';
+      var removals = <String>[];
+      for (_ReflectorDomain domain in wholeProgram) {
+        if (link.classesByReflector.containsKey(
+          _elementIdentity(domain._reflector),
+        )) {
+          removals.add(
+            '..remove(${await domain._constConstructionCode(world.importCollector)})',
+          );
+        }
+      }
+      if (removals.isNotEmpty) {
+        data = '({...$data}${removals.join()})';
+      }
+      registrations.add(
+        '  r.registerReflectionData(\n'
+        '    $data,\n'
+        '    memberSymbolMap: segment$i.reflectionSegmentMemberSymbols,\n'
+        '    segment: segment$i.reflectionSegmentName,\n'
+        '  );',
+      );
+    }
+    final withImports = await _withImports(
+      world,
+      code,
+      generatedLibraryId,
+      path.basename(inputId.path),
+    );
+    var segmentImports = [
+      for (var i = 0; i < sortedLinks.length; i++)
+        "import '${sortedLinks[i].importUri}' as segment$i;",
+    ];
+    var result =
+        """
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// Generated by tom_reflection_generator, linked: it holds the reflection data
+// of the classes no linked segment holds, and registers the segments.
+// https://github.com/al-the-bear/tom_reflection
+import 'dart:core';
+${withImports.imports.join('\n')}
+${segmentImports.join('\n')}
+
+// ignore_for_file: camel_case_types
+// ignore_for_file: implementation_imports
+// ignore_for_file: prefer_adjacent_string_concatenation
+// ignore_for_file: prefer_collection_literals
+// ignore_for_file: unnecessary_const
+// ignore_for_file: unused_import
+// ignore_for_file: sdk_version_since
+
+${_reflectionImports()}
+
+${withImports.code}
+
+final _memberSymbolMap = ${world.generateSymbolMap()};
+
+void initializeReflection() {
+  r.data = <r.Reflection, r.ReflectorData>{};
+  r.memberSymbolMap = null;
+${registrations.join('\n')}
+  r.registerReflectionData(
+    _data,
+    memberSymbolMap: _memberSymbolMap,
+    segment: '$seedName',
+  );
+}
+""";
+    return LinkedSeed._(_formatIfRequested(result), {}, false);
+  });
 
   /// Builds the reflection segment of the package [packageName]: for every
   /// reflector that covers its classes (and can have a segment), the data of

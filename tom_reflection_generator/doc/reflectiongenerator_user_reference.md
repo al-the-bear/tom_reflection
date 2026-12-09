@@ -41,6 +41,7 @@ dart run tom_reflection_generator [command] [options] <targets...>
 | `--useAllCapabilities` | — | Use all capabilities (full reflection) |
 | `--check` | — | Verify committed output instead of writing it; fail on drift |
 | `--timings` | — | After the run, print where its time went (per phase, per origin, lookups); output unchanged |
+| `--no-link` | — | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
 | `--verbose` | `-v` | Enable verbose output |
 | `--help` | `-h` | Show usage help |
 
@@ -166,6 +167,7 @@ dart run build_runner build --delete-conflicting-outputs
 | `--useAllCapabilities` | `false` | Generate full reflection metadata |
 | `--check` | `false` | Compare against committed output instead of writing it |
 | `--timings` | `false` | Print a timing breakdown of the run; output unchanged |
+| `--no-link` | `false` | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
 
 ---
 
@@ -254,6 +256,18 @@ With `reflection_segment: true` a run in a package also writes its
 A reflector with `subtypeQuantifyCapability` or a global quantifier gets no
 segment. `--check` reports a stale or missing segment like a stale seed. The
 full description: `doc/reflection_generator.md` § Reflection Segments.
+
+### 8.4 Linked seeds
+
+A program's seed is linked against the segments of the packages it reaches:
+it holds only the classes no segment holds (the program's own, classes of
+packages without a segment, SDK and third-party classes), and its
+`initializeReflection()` registers every linked segment and then its own
+data. Stale segments of path packages are regenerated first; stale segments
+from the pub cache are left out with a warning, their classes generated into
+the seed. Without any usable segment the seed is the same as without linking;
+`--no-link` turns linking off. Details: `doc/reflection_generator.md`
+§ Linking a program.
 
 ---
 

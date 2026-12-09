@@ -68,6 +68,12 @@ const reflectionGeneratorOptions = <OptionDefinition>[
         'fail if any differs from what would be generated',
   ),
   OptionDefinition.flag(
+    name: 'no-link',
+    description:
+        'Generate the whole program into a seed, without linking it against '
+        'the reflection segments of the packages it reaches',
+  ),
+  OptionDefinition.flag(
     name: 'timings',
     description:
         'After the run, print where its time went: per phase, per origin of '

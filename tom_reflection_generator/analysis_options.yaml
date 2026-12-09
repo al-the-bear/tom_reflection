@@ -16,3 +16,5 @@ analyzer:
     # segment_generation_test.dart: they import each other and the segments
     # that test generates, which this package cannot resolve.
     - "test/fixtures/segment_packages/**"
+    # Packages of their own, copied and linked by link_step_test.dart.
+    - "test/fixtures/link_packages/**"

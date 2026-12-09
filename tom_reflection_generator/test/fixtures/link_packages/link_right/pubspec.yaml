@@ -1,0 +1,9 @@
+name: link_right
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.0.0
+dependencies:
+  tom_reflection: 1.1.0
+  link_bottom:
+    path: ../link_bottom

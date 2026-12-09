@@ -1,6 +1,27 @@
 # Changelog
 
-## Unreleased
+## 1.12.0
+
+Requires tom_reflection 1.1.0 (the runtime's segment registry).
+
+### Added — a program's seed is linked against the segments it reaches
+
+A seed's generation finds the reflection segment manifests of every package the
+program reaches, at any depth, and checks each fingerprint: without analysis
+(format, generator version, sources hash, the runtime a path package resolves)
+and against the program (each reflector's capabilities, the foreign
+declarations a segment depends on). A stale segment of a path package is
+regenerated in place first; a stale one from the pub cache is left out with a
+warning and its classes go into the seed; `--check` reports a stale segment
+and fails. The seed then holds only what no linked segment holds (the
+program's own classes, classes of packages without a segment, SDK and
+third-party classes, classes a segment does not cover), refers to the rest by
+`Type`, and its `initializeReflection()` registers every linked segment and
+then its own data. Reflectors that need the whole program are generated in
+full. Without a usable segment the seed is byte-identical to before;
+`--no-link` (`ReflectionGenerationOptions.link: false`) turns linking off.
+A linked program answers exactly as its whole-program seed does (tested over
+a chain of three packages and a diamond).
 
 ### Added — a package's reflection segment and its manifest
 

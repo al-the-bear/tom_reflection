@@ -168,6 +168,7 @@ Tool-specific options (framework options like `--verbose`/`-v`, `--help`/`-h`,
 | `--useAllCapabilities` | Emit full metadata regardless of declared capabilities. |
 | `--check` | Verify committed output instead of writing it; fail on drift. |
 | `--timings` | After the run, print where its time went: per phase, per origin of the mirrored elements, and the library lookups. The output is unchanged. |
+| `--no-link` | Generate the whole program into a seed instead of linking it against the reflection segments of the packages it reaches (see `doc/reflection_generator.md` § Reflection Segments). |
 | `--no-cache` | Disable analyzer summary caching for dependencies. |
 | `--rebuild-cache` | Force regeneration of all cached summaries. |
 | `--show-cache-status` | List which packages have cached summaries, then stop. |

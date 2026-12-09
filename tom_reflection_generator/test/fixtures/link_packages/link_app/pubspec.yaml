@@ -1,0 +1,13 @@
+name: link_app
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.0.0
+dependencies:
+  tom_reflection: 1.1.0
+  link_left:
+    path: ../link_left
+  link_right:
+    path: ../link_right
+  link_bottom:
+    path: ../link_bottom

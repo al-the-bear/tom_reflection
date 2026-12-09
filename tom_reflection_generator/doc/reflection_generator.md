@@ -60,6 +60,7 @@ dart run tom_reflection_generator build --config custom.yaml
 | `--useAllCapabilities` | Use all capabilities instead of reflector-specified |
 | `--check` | Verify committed output instead of writing it (see [Check Mode](#check-mode)) |
 | `--timings` | After the run, print where its time went (see [Timing Breakdown](#timing-breakdown)) |
+| `--no-link` | Generate the whole program into a seed, without linking it against segments (see [Linking a program](#linking-a-program)) |
 
 ### Examples
 
@@ -233,6 +234,66 @@ time, so two runs write the same bytes, wherever the package is checked out.
 `--check` compares the segment and its manifest with what the generator emits
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
+
+### Linking a program
+
+A program's seed (`main.reflection.dart` and the like) is **linked** against
+the segments of the packages the program reaches, at any depth: chains and
+diamonds of packages alike. For each package of a library the entry point
+reaches, the generator looks for the manifest under the package's root
+(`.dart_tool/package_config.json`), and checks its fingerprint:
+
+1. Without analysis: the manifest format, the generator version, the package's
+   sources (`sourcesHash`), and, for a path package, the `tom_reflection`
+   version it resolves.
+2. Against the program: each reflector's capabilities (`capabilitiesHash`),
+   and the foreign declarations the segment depends on, where the program
+   reaches their libraries.
+
+A stale segment of a **path** package is regenerated in place before the seed
+is (`Regenerating the reflection segment of …`). A stale segment of a package
+from the **pub cache** is not written: it is left out with a warning, and its
+classes go into the seed. With `--check`, a stale segment is reported `STALE`
+and the run fails; the seed is checked as the generation run would write it.
+
+The seed then holds only what no linked segment holds: the program's own
+classes, the classes of packages without a segment, SDK, Flutter and
+third-party classes (`Object` when a reflector quantifies superclasses), and
+classes a package has whose segment does not cover them. Classes a segment
+holds are referred to by `Type`, and their members are composed by the
+runtime. Its `initializeReflection()` resets the registry, registers every
+linked segment, then the seed's own data:
+
+```dart
+void initializeReflection() {
+  r.data = <r.Reflection, r.ReflectorData>{};
+  r.memberSymbolMap = null;
+  r.registerReflectionData(
+    segment0.reflectionSegment,
+    memberSymbolMap: segment0.reflectionSegmentMemberSymbols,
+    segment: segment0.reflectionSegmentName,
+  );
+  // ... one per linked segment ...
+  r.registerReflectionData(
+    _data,
+    memberSymbolMap: _memberSymbolMap,
+    segment: 'my_app:bin/main.dart',
+  );
+}
+```
+
+Reflectors that need the whole program (`subtypeQuantifyCapability`, global
+quantifiers) are generated into the seed in full, as without segments; a
+segment's data for such a reflector is removed before it is registered.
+
+When no package the program reaches has a usable segment, or no segment holds
+a class of the program's reflectors, the seed is exactly what the generator
+writes without linking. `--no-link` always generates the whole program.
+
+Because a segment holds only its own package's classes and composes inherited
+members by name, a change in a package touches only its own segment: a member
+added to a base class regenerates that package's segment, and the segments
+built on it and the seeds stay as they are.
 
 ## Diagnostics
 

@@ -87,6 +87,7 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
           dryRun: args.dryRun,
           timings: _flag(args, 'timings'),
           segment: resolved.segment,
+          link: !_flag(args, 'no-link'),
         ),
       );
 

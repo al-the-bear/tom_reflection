@@ -83,16 +83,17 @@ class _ReflectorDomain {
   final _instanceMemberCache =
       <InterfaceElement, Map<String, ExecutableElement>>{};
 
-  /// Set when this reflector's data is generated as a segment of one package
-  /// (`_SegmentScope`), null for a whole program.
-  _SegmentScope? _segment;
+  /// Set when only part of this reflector's classes is emitted: those of one
+  /// package for its segment (`_SegmentScope`), or those no linked segment
+  /// holds for a program's seed (`_LinkScope`); null for a whole program.
+  _EmissionScope? _segment;
 
   /// Restricts the emitted classes to the segment's package and each class's
   /// instance members to those its segment lists: when the superclass chain
   /// (as the runtime follows it, through covered superclasses) reaches a
   /// class of another package, the members that class has are left to the
   /// runtime, which composes them from that class's segment by name.
-  Future<void> _enterSegmentMode(_SegmentScope segment) async {
+  Future<void> _enterSegmentMode(_EmissionScope segment) async {
     _InterfaceElementEnhancedSet all = await classes;
     all.restrictToSegment(segment.owns);
     if (!_capabilities._impliesTypeRelations) {
@@ -130,7 +131,7 @@ class _ReflectorDomain {
   InterfaceElement? _segmentBoundaryOf(
     InterfaceElement element,
     _InterfaceElementEnhancedSet all,
-    _SegmentScope segment,
+    _EmissionScope segment,
   ) {
     InterfaceElement current = element;
     while (true) {
@@ -151,12 +152,8 @@ class _ReflectorDomain {
 
   /// The description of a `FakeType`: in a segment it names the segment's
   /// package, so the mixin applications of two segments never share one.
-  String _fakeTypeDescription(String qualifiedName) {
-    _SegmentScope? segment = _segment;
-    return segment == null
-        ? qualifiedName
-        : '$qualifiedName@${segment.packageName}';
-  }
+  String _fakeTypeDescription(String qualifiedName) =>
+      '$qualifiedName${_segment?.fakeTypeSuffix ?? ''}';
 
   /// Returns a string that evaluates to a closure invoking [constructor] with
   /// the given arguments.
@@ -360,7 +357,7 @@ class _ReflectorDomain {
     Map<FunctionType, int> typedefs,
     List<WarningKind> suppressedWarnings,
   ) async {
-    _SegmentScope? segment = _segment;
+    _EmissionScope? segment = _segment;
     if (segment != null) await _enterSegmentMode(segment);
 
     // Library related collections.
@@ -389,9 +386,12 @@ class _ReflectorDomain {
     /// Adds a library domain for [library] to [libraries], relying on checks
     /// for importability and insertion into [importCollector] to have taken
     /// place already.
-    void uncheckedAddLibrary(LibraryElement library) {
-      // A segment holds the libraries of its own package only.
-      if (segment != null && !segment.ownsLibrary(library)) return;
+    void uncheckedAddLibrary(LibraryElement library, {bool ofClass = false}) {
+      // Only part of the classes emitted: a library is emitted when the scope
+      // owns it, or when an emitted class is declared in it.
+      if (segment != null && !ofClass && !segment.ownsLibrary(library)) {
+        return;
+      }
       _LibraryDomain libraryDomain = _createLibraryDomain(library, this);
       libraries.add(libraryDomain);
       libraryMap[library] = libraryDomain;
@@ -411,7 +411,8 @@ class _ReflectorDomain {
         return;
       }
       importCollector._addLibrary(library);
-      uncheckedAddLibrary(library);
+      // Called for the library of a class being emitted.
+      uncheckedAddLibrary(library, ofClass: true);
     }
 
     // Fill in [libraries], [typeParameters], [members], [fields],
@@ -507,7 +508,10 @@ class _ReflectorDomain {
         if (!libraries.items.any(
           (domain) => domain._libraryElement == classLibrary,
         )) {
-          uncheckedAddLibrary(classLibrary);
+          uncheckedAddLibrary(
+            classLibrary,
+            ofClass: segment == null || segment.owns(classElement),
+          );
         }
       }
 
