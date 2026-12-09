@@ -37,11 +37,18 @@ When the analyzer encounters an import/export that resolves to an `InSummarySour
 
 This means providing summaries automatically prevents re-analysis of covered packages.
 
+A library read from a summary has elements but no source AST. Where the
+generator needs a declaration's source, it reads the same information from the
+elements instead: a reflector declared in a summary-backed package (such as
+`tomReflector` in the hosted `tom_core_kernel_base`) has its capabilities read
+from a constant instance of it — the annotation that names it, or a `const`
+variable of its library — rather than from its constructor's superinitializer.
+
 ## Specification
 
 ### Cache Location
 
-```
+```text
 <workspace-root>/.tom/analyzer-cache/{package}@{version}.sum
 ```
 
@@ -59,7 +66,7 @@ Examples:
 ### Summary Types
 
 | Type | Key Format | Source |
-|------|------------|--------|
+| --- | --- | --- |
 | **Dart SDK** | `dart_core@{sdk_version}.sum` | `dart:*` libraries from SDK |
 | **Flutter SDK** | `flutter@{flutter_version}.sum` | `package:flutter/*` |
 | **Pub packages** | `{package}@{version}.sum` | From pub.dev or path dependencies with version |
@@ -73,7 +80,8 @@ A summary is valid when:
 3. The Dart SDK version used to create the summary matches current SDK
 
 **Cache key components:**
-```
+
+```text
 {package_name}@{package_version}:{sdk_major}.{sdk_minor}
 ```
 
@@ -81,7 +89,7 @@ The SDK version is encoded in the summary file itself via `PackageBundleSdk`.
 
 ### Generator Integration Flow
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    Generator Start                           │
 └─────────────────────────────────────────────────────────────┘
@@ -299,7 +307,7 @@ Future<void> _runGenerateMode(List<String> args) async {
 
 #### 3.3 Add CLI Options
 
-```
+```text
 --no-cache          Disable summary caching
 --rebuild-cache     Force regenerate all summaries
 --cache-only PKG    Only cache specific package(s)
@@ -372,7 +380,7 @@ If summary generation fails for a package:
 Based on the current breakdown (816s build + 457s analyze):
 
 | Scenario | Expected Time | Notes |
-|----------|---------------|-------|
+| --- | --- | --- |
 | First run (cold cache) | ~30 min | All summaries need generation |
 | Second run (warm cache) | ~2-5 min | Only user code analyzed |
 | After pub upgrade | +30s per changed package | Incremental summary generation |
@@ -382,7 +390,7 @@ Based on the current breakdown (816s build + 457s analyze):
 
 ## File Structure
 
-```
+```text
 tom_reflection_generator/
 ├── lib/
 │   └── src/

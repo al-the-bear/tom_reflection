@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.1
+
+### Fixed — a reflector from a hosted package works with the summary cache
+
+A reflector declared in a package the summary cache serves (a hosted
+dependency, e.g. `tomReflector` in `tom_core_kernel_base`) has no source AST,
+and reading its capabilities from its constructor's superinitializer failed
+with a cast error; such projects had to run with `--no-cache`. The capabilities
+are now read from a constant instance of the reflector (the annotation naming
+it, or a `const` variable of its library). The output is the same as with
+`--no-cache`: the Tom Secrets relay's seed generates identically, in 3.7 s
+instead of 18.1 s.
+
 ## 1.10.0
 
 ### Changed — each library is resolved once per run: about ten times faster

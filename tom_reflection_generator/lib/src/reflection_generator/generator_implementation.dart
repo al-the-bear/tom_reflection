@@ -116,6 +116,14 @@ class GeneratorImplementation {
   late final bool _formatted;
   late final List<WarningKind> _suppressedWarnings;
 
+  /// The first annotation each reflector class was found in.
+  ///
+  /// A reflector declared in a package the analyzer reads from a summary has
+  /// no source AST, so its capabilities are read from a constant instance of
+  /// it instead of from its constructor's superinitializer
+  /// ([_capabilitiesFromInstance]); the annotation is where that instance is.
+  final _reflectorAnnotations = <InterfaceElement, ElementAnnotation>{};
+
   /// Returns a list of all available capabilities.
   /// Used when [useAllCapabilities] is true to enable full reflection support.
   List<ec.ReflectCapability> _allCapabilities() {
@@ -271,6 +279,10 @@ class GeneratorImplementation {
           await checkInheritance(enclosingType, focusClassType);
       if (isOk) {
         if (enclosingType is InterfaceType) {
+          _reflectorAnnotations.putIfAbsent(
+            enclosingType.element,
+            () => elementAnnotation,
+          );
           return enclosingType.element;
         } else {
           return null;
@@ -298,6 +310,10 @@ class GeneratorImplementation {
       // When `isOK` is true, result.value.type.element is a InterfaceElement.
       if (isOk) {
         if (constantValueType is InterfaceType) {
+          _reflectorAnnotations.putIfAbsent(
+            constantValueType.element,
+            () => elementAnnotation,
+          );
           return constantValueType.element;
         } else {
           return null;
@@ -557,17 +573,7 @@ class GeneratorImplementation {
       return false;
     }
 
-    AstNode? constructorDeclarationNode = await _getDeclarationAst(
-      constructor,
-      _resolver,
-    );
-    if (constructorDeclarationNode == null ||
-        constructorDeclarationNode is! ConstructorDeclaration) {
-      return false;
-    }
-    NodeList<ConstructorInitializer> initializers =
-        constructorDeclarationNode.initializers;
-    if (initializers.length > 1) {
+    if ((await _constructorInitializers(constructor)).length > 1) {
       await constructorFail();
       return false;
     }
@@ -888,13 +894,29 @@ class GeneratorImplementation {
       // receiver.
       return ec.invokingCapability; // Error default.
     }
+    return _capabilityOfConstant(
+      capabilityLibrary,
+      constant,
+      '$expression',
+      messageTarget,
+    );
+  }
 
+  /// Returns the [ReflectCapability] denoted by the evaluated capability
+  /// [constant], written [description] in diagnostic messages for
+  /// [messageTarget].
+  Future<ec.ReflectCapability?> _capabilityOfConstant(
+    LibraryElement capabilityLibrary,
+    DartObject constant,
+    String description,
+    Element messageTarget,
+  ) async {
     DartType? dartType = constant.type;
 
     if (dartType == null) {
       await _severe(
         'capability.expression.no_type',
-        'Constant `$expression` in capability list has no type. '
+        'Constant `$description` in capability list has no type. '
         'Constant value: $constant',
         messageTarget,
       );
@@ -1102,6 +1124,92 @@ class GeneratorImplementation {
     }
   }
 
+  /// The initializer list of [constructor]: from its source AST, or, for a
+  /// constructor read from an analyzer summary, from the initializers the
+  /// summary keeps for a `const` constructor.
+  Future<List<ConstructorInitializer>> _constructorInitializers(
+    ConstructorElement constructor,
+  ) async {
+    AstNode? declaration = await _getDeclarationAst(constructor, _resolver);
+    if (declaration is ConstructorDeclaration) return declaration.initializers;
+    return (constructor as ConstructorElementImpl).constantInitializers;
+  }
+
+  /// Returns the capabilities of [reflector] read from a constant instance of
+  /// it: the one in the annotation it was found in, else a `const` top-level
+  /// variable of its library holding one.
+  ///
+  /// Used for a reflector whose library the analyzer read from a summary. The
+  /// summary keeps the constructor's initializers, but not in a compilation
+  /// unit, so they cannot be evaluated; the instance carries the evaluated
+  /// capabilities in `ReflectionBase`'s fields, in the order the
+  /// superinitializer gives them.
+  Future<_Capabilities> _capabilitiesFromInstance(
+    LibraryElement capabilityLibrary,
+    InterfaceElement reflector,
+    ConstructorElement constructorElement,
+  ) async {
+    DartObject? instance =
+        _reflectorAnnotations[reflector]?.computeConstantValue() ??
+        _constantInstanceIn(reflector);
+    // Walk up to the `ReflectionBase` part of the instance.
+    DartObject? base = instance;
+    while (base != null && base.getField('_capabilitiesGivenAsList') == null) {
+      base = base.getField('(super)');
+    }
+    if (base == null) {
+      await _severe(
+        'reflector.capabilities.no_source',
+        'Cannot read the capabilities of the reflector ${reflector.name}: '
+        'its library has no source AST (it is read from an analyzer summary) '
+        'and no constant instance of it was found. '
+        'Run the generator with --no-cache.',
+        constructorElement,
+      );
+      return _Capabilities(<ec.ReflectCapability>[]);
+    }
+
+    List<DartObject> capabilityObjects;
+    if (base.getField('_capabilitiesGivenAsList')!.toBoolValue() ?? false) {
+      capabilityObjects =
+          base.getField('_capabilities')?.toListValue() ?? const [];
+    } else {
+      capabilityObjects = [
+        for (var index = 0; index < 10; index++)
+          if (base.getField('_cap$index') case var capability?
+              when !capability.isNull)
+            capability,
+      ];
+    }
+
+    var capabilities = <ec.ReflectCapability>[];
+    for (DartObject capabilityObject in capabilityObjects) {
+      ec.ReflectCapability? capability = await _capabilityOfConstant(
+        capabilityLibrary,
+        capabilityObject,
+        '$capabilityObject',
+        constructorElement,
+      );
+      if (capability != null) capabilities.add(capability);
+    }
+    return _Capabilities(capabilities);
+  }
+
+  /// The value of a `const` top-level variable of [reflector]'s library whose
+  /// type is [reflector], if there is one.
+  DartObject? _constantInstanceIn(InterfaceElement reflector) {
+    for (TopLevelVariableElement variable
+        in reflector.library.topLevelVariables) {
+      if (!variable.isConst) continue;
+      DartType type = variable.type;
+      if (type is InterfaceType && type.element == reflector) {
+        DartObject? value = variable.computeConstantValue();
+        if (value != null) return value;
+      }
+    }
+    return null;
+  }
+
   /// Returns the list of Capabilities given as a superinitializer by the
   /// reflector, or all capabilities if [useAllCapabilities] is true.
   Future<_Capabilities> _capabilitiesOf(
@@ -1130,9 +1238,20 @@ class GeneratorImplementation {
       return _Capabilities(<ec.ReflectCapability>[]);
     }
 
-    var constructorDeclarationNode =
-        await _getDeclarationAst(constructorElement, _resolver)
-            as ConstructorDeclaration;
+    AstNode? constructorDeclarationNode = await _getDeclarationAst(
+      constructorElement,
+      _resolver,
+    );
+    if (constructorDeclarationNode is! ConstructorDeclaration) {
+      // The reflector's library was read from an analyzer summary (a
+      // package served by the summary cache): there is no source AST to
+      // evaluate the superinitializer in.
+      return await _capabilitiesFromInstance(
+        capabilityLibrary,
+        reflector,
+        constructorElement,
+      );
+    }
     NodeList<ConstructorInitializer> initializers =
         constructorDeclarationNode.initializers;
 
