@@ -150,6 +150,28 @@ void main() {
       expect(methods, contains('greet'));
     });
 
+    test('raises no lint of its own place in lib/ (package imports)', () async {
+      // The segment lives in lib/, where `prefer_relative_imports` asks for
+      // relative imports of the package's own libraries; generated code
+      // names them by their package URI.
+      final options = File(p.join(base, 'analysis_options.yaml'));
+      options.writeAsStringSync(
+        'linter:\n  rules:\n    - prefer_relative_imports\n',
+      );
+      try {
+        final result = await Process.run('dart', [
+          'analyze',
+          p.relative(segmentLibraryPath(base, 'seg_base'), from: base),
+        ], workingDirectory: base);
+        expect(
+          '${result.stdout}${result.stderr}',
+          isNot(contains('prefer_relative_imports')),
+        );
+      } finally {
+        options.deleteSync();
+      }
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     test('never initializes reflection; it exports the data', () {
       for (final project in [base, app]) {
         final segment = segmentOf(project);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.2
+
+### Fixed — a segment's own lint in `lib/`
+
+A segment lives in its package's `lib/`, where `prefer_relative_imports` asks
+for relative imports; the segment imports the package's libraries by their
+`package:` URIs. It now carries `// ignore_for_file: prefer_relative_imports`
+beside its other generated-code ignores. Seeds are unchanged.
+
 ## 1.13.1
 
 ### Fixed — reflected types of classes held by another segment
