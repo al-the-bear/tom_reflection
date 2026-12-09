@@ -7,7 +7,7 @@ environment:
   sdk: ^3.10.4
 
 dependencies:
-  tom_reflection: ">=1.0.1"
+  tom_reflection: ">=1.1.0"
 
 dev_dependencies:
   build_runner: ^2.10.4
