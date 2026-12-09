@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+### Added — one segment's data, looked at and replaced
+
+`reflectionDataOf(reflector)` (in `generated.dart`) answers the reflection data
+registered for a reflector, one entry per segment by the name it was registered
+under, in registration order (`data` for data assigned whole).
+`replaceReflectionData(reflector, segment, replacement)` puts a replacement in
+a segment's place and under its name, binds the replacement's mirrors to it and
+drops what was composed across the reflector's segments. For tests that patch
+generated data (a class's mirror, a field's annotations, a setter): with
+segments, `data` answers only each reflector's first segment, and assigning it
+replaces every segment, so neither can patch the segment that holds a class.
+
 ## 1.1.0
 
 ### Added — reflection data in several segments per program

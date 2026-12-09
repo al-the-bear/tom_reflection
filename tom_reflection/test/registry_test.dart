@@ -105,4 +105,65 @@ void main() {
       ),
     );
   });
+
+  group('one segment looked at and replaced', () {
+    late r.ReflectorData one;
+    late r.ReflectorData two;
+    late r.ReflectorData three;
+
+    setUp(() {
+      r.data = {};
+      one = emptyData();
+      two = emptyData();
+      three = emptyData();
+      r.registerReflectionData({const First(): one}, segment: 'one');
+      r.registerReflectionData({const First(): two}, segment: 'two');
+      r.registerReflectionData({const First(): three}, segment: 'three');
+      r.registerReflectionData({const Second(): emptyData()}, segment: 'x');
+    });
+
+    test('reflectionDataOf answers the segments in registration order', () {
+      expect(r.reflectionDataOf(const First()), {
+        'one': same(one),
+        'two': same(two),
+        'three': same(three),
+      });
+      expect(r.reflectionDataOf(const First()).keys, ['one', 'two', 'three']);
+      expect(r.reflectionDataOf(const Second()).keys, ['x']);
+      expect(
+        () => (r.reflectionDataOf(const First()) as Map)['four'] = one,
+        throwsUnsupportedError,
+      );
+    });
+
+    test('data assigned whole is the one segment `data`', () {
+      r.data = {const First(): emptyData()};
+      expect(r.reflectionDataOf(const First()).keys, ['data']);
+    });
+
+    test('a replacement takes the place and the name of its segment', () {
+      r.ReflectorData replacement = emptyData();
+      r.replaceReflectionData(const First(), 'two', replacement);
+      expect(r.reflectionDataOf(const First()), {
+        'one': same(one),
+        'two': same(replacement),
+        'three': same(three),
+      });
+      expect(replacement.segmentName, 'two');
+      expect(r.reflectionDataOf(const Second()).keys, ['x']);
+    });
+
+    test('an unknown segment is refused, naming the registered ones', () {
+      expect(
+        () => r.replaceReflectionData(const First(), 'four', emptyData()),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('`four`'), contains('one, two, three')),
+          ),
+        ),
+      );
+    });
+  });
 }

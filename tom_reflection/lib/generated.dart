@@ -15,6 +15,9 @@ export 'src/reflection/reflection_builder_based.dart'
         memberSymbolMap,
         // A program built from several generated segments registers each:
         registerReflectionData,
+        // For tests that look at or patch one segment's generated data:
+        reflectionDataOf,
+        replaceReflectionData,
         ReflectorData,
         ReflectionImpl,
         // Mirror implementation classes used by generated code:

@@ -329,6 +329,38 @@ void registerReflectionData(
   _registryGeneration++;
 }
 
+/// The reflection data registered for [reflector], one entry per segment in
+/// registration order, by the name it was registered under
+/// ([registerReflectionData]; `data` for data assigned to [data]).
+///
+/// For tests that look at or patch the generated data of one segment
+/// ([replaceReflectionData]); a program reflects through the mirrors.
+Map<String, ReflectorData> reflectionDataOf(Reflection reflector) =>
+    UnmodifiableMapView({
+      for (ReflectorData segment in _segmentsOf(reflector).segments)
+        segment._segmentName: segment,
+    });
+
+/// Replaces the data registered as [segment] for [reflector] with
+/// [replacement], keeping its place among the reflector's segments and its
+/// name: a test that patches a class's mirror, a member or a setter of
+/// generated data installs a patched copy of the segment holding it.
+///
+/// The mirrors in [replacement] are bound to it (also those it shares with
+/// the data it replaces, as a copy of its lists does), and what was looked up
+/// across the reflector's segments is looked up again. A mirror caches what it
+/// computed, such as its declarations, so patch before the first lookup that
+/// should see the patch. Throws a [StateError] when no segment of that name is
+/// registered for [reflector].
+void replaceReflectionData(
+  Reflection reflector,
+  String segment,
+  ReflectorData replacement,
+) {
+  _segmentsOf(reflector).replace(segment, replacement);
+  _registryGeneration++;
+}
+
 /// The segments of reflection data of one reflector, in registration order,
 /// and what is looked up across them.
 ///
@@ -350,6 +382,28 @@ class _ReflectorSegments {
       segment._bindMirrors();
     }
     segments.add(segment);
+    _typeMirrors = null;
+    _getters = null;
+    _setters = null;
+  }
+
+  /// Puts [replacement] in the place of the segment registered as [name].
+  void replace(String name, ReflectorData replacement) {
+    int index = segments.indexWhere(
+      (ReflectorData segment) => segment._segmentName == name,
+    );
+    if (index < 0) {
+      throw StateError(
+        'No segment `$name` is registered; registered: '
+        '${segments.map((ReflectorData s) => s._segmentName).join(', ')}.',
+      );
+    }
+    replacement._segmentName = name;
+    replacement._owner = this;
+    // Bound even in the first place: a mirror of the replaced segment may
+    // have found and cached the segment it replaces.
+    replacement._bindMirrors();
+    segments[index] = replacement;
     _typeMirrors = null;
     _getters = null;
     _setters = null;

@@ -357,9 +357,16 @@ r.registerReflectionData(_data, memberSymbolMap: _memberSymbolMap, segment: 'my_
   inside their segment, so two segments cannot clash on them.
 - Assigning `data` replaces every registered segment, as before. A program of
   one generated file is unchanged.
+- For tests: `reflectionDataOf(reflector)` answers the data registered for a
+  reflector, per segment name in registration order (`data` for data assigned
+  whole), and `replaceReflectionData(reflector, segment, replacement)` puts a
+  patched copy in a segment's place — its mirrors bound to it, what was
+  composed across segments looked up again.
 
-The generator emits whole-program files today; emitting a package's own
-classes as a segment is the next step of the reflection-speed work.
+`tom_reflection_generator` writes a package's own classes as its segment
+(`reflection_segment: true`, from 1.12.0) and links a program's generated file
+against the segments of the packages it reaches: the file registers each of
+them and then its own data, which holds only the classes no segment holds.
 
 ### Key types
 
