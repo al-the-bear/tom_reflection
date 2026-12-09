@@ -1711,6 +1711,11 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     );
     var sortedLinks = [...links]
       ..sort((a, b) => a.packageName.compareTo(b.packageName));
+    // The seed registers its own data first, then the segments: discovery
+    // walks `annotatedClasses` in registration order, and where two classes
+    // claim one thing (a route, a bean) the first wins, so the program's own
+    // classes come first, as in a whole program's data.
+    //
     // Before the imports are collected: removing a whole-program reflector's
     // data from a segment names the reflector.
     var registrations = <String>[];
@@ -1775,12 +1780,12 @@ final _memberSymbolMap = ${world.generateSymbolMap()};
 void initializeReflection() {
   r.data = <r.Reflection, r.ReflectorData>{};
   r.memberSymbolMap = null;
-${registrations.join('\n')}
   r.registerReflectionData(
     _data,
     memberSymbolMap: _memberSymbolMap,
     segment: '$seedName',
   );
+${registrations.join('\n')}
 }
 """;
     return LinkedSeed._(_formatIfRequested(result), {}, false);

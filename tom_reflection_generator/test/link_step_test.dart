@@ -159,11 +159,13 @@ void main() {
         r'segment: (segment\d\.reflectionSegmentName|'
         "'[^']+')",
       ).allMatches(seed).map((m) => m[1]).toList();
+      // The program's own data first: discovery walks annotatedClasses in
+      // registration order.
       expect(registrations, [
+        "'link_app:bin/main.dart'",
         'segment0.reflectionSegmentName',
         'segment1.reflectionSegmentName',
         'segment2.reflectionSegmentName',
-        "'link_app:bin/main.dart'",
       ]);
     });
 
@@ -174,6 +176,7 @@ void main() {
         linked,
         allOf([
           contains('annotatedClasses=Animal,Cat,Dog,Object,Puppy\n'),
+          contains('annotatedClasses.first=Puppy\n'),
           contains('Puppy.sound.owner=Dog'),
           contains('Puppy.name=animal'),
           contains('Cat.sound=meow'),

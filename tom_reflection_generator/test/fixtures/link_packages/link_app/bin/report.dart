@@ -44,4 +44,10 @@ void report() {
   final annotated =
       linkReflector.annotatedClasses.map((c) => c.simpleName).toList()..sort();
   print('annotatedClasses=${annotated.join(',')}');
+  // Discovery walks annotatedClasses in order, and the first of two classes
+  // claiming one thing wins (a route, a bean): the program's own come first.
+  print(
+    'annotatedClasses.first='
+    '${linkReflector.annotatedClasses.first.simpleName}',
+  );
 }

@@ -264,8 +264,9 @@ full description: `doc/reflection_generator.md` § Reflection Segments.
 A program's seed is linked against the segments of the packages it reaches:
 it holds only the classes no segment holds (the program's own, classes of
 packages without a segment, SDK and third-party classes), and its
-`initializeReflection()` registers every linked segment and then its own
-data. Stale segments of path packages are regenerated first; stale segments
+`initializeReflection()` registers its own data and then every linked
+segment (the program's classes first in `annotatedClasses`, as in a whole
+program). Stale segments of path packages are regenerated first; stale segments
 from the pub cache are left out with a warning, their classes generated into
 the seed. Without any usable segment the seed is the same as without linking;
 `--no-link` turns linking off. Details: `doc/reflection_generator.md`

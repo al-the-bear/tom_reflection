@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.3
+
+### Changed — a linked seed registers its own data first
+
+A linked seed's `initializeReflection()` registers its own data and then the
+segments (it registered the segments first). `annotatedClasses` lists classes
+in registration order, and discovery that walks it — services, routes, beans —
+lets the first of two classes claiming the same thing win: with the segments
+first, a framework server's route mounted before the program's own of the same
+path (tom_core's `core_server_sample`: the framework's `/health` answered
+instead of the sample's). The program's own classes come first again, as in a
+whole program's data. Regenerate linked seeds.
+
 ## 1.13.2
 
 ### Fixed — a segment's own lint in `lib/`

@@ -283,26 +283,31 @@ classes, the classes of packages without a segment, SDK, Flutter and
 third-party classes (`Object` when a reflector quantifies superclasses), and
 classes a package has whose segment does not cover them. Classes a segment
 holds are referred to by `Type`, and their members are composed by the
-runtime. Its `initializeReflection()` resets the registry, registers every
-linked segment, then the seed's own data:
+runtime. Its `initializeReflection()` resets the registry, registers the
+seed's own data, then every linked segment:
 
 ```dart
 void initializeReflection() {
   r.data = <r.Reflection, r.ReflectorData>{};
   r.memberSymbolMap = null;
   r.registerReflectionData(
+    _data,
+    memberSymbolMap: _memberSymbolMap,
+    segment: 'my_app:bin/main.dart',
+  );
+  r.registerReflectionData(
     segment0.reflectionSegment,
     memberSymbolMap: segment0.reflectionSegmentMemberSymbols,
     segment: segment0.reflectionSegmentName,
   );
   // ... one per linked segment ...
-  r.registerReflectionData(
-    _data,
-    memberSymbolMap: _memberSymbolMap,
-    segment: 'my_app:bin/main.dart',
-  );
 }
 ```
+
+The program's own data comes first because `annotatedClasses` lists the
+classes in registration order, and discovery that walks it (services, routes,
+beans) lets the first of two classes claiming the same thing win: the
+program's own classes come first, as in a whole program's data.
 
 Reflectors that need the whole program (`subtypeQuantifyCapability`, global
 quantifiers) are generated into the seed in full, as without segments; a
