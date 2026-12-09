@@ -18,7 +18,10 @@ import 'reflection_base.dart';
 /// returns reflectors matching something---a reflector that does not match
 /// anything is not even given a mapping in `data`. This makes sense because
 /// a reflector that does not match anything is rather useless.
-Set<Reflection> get reflectors => data.keys.toSet();
+///
+/// Every reflector of every registered segment counts
+/// ([registerReflectionData]).
+Set<Reflection> get reflectors => _initializedRegistry().keys.toSet();
 
 // Mirror classes with default implementations of all methods, to be used as
 // superclasses of builder generated static mirror classes.  They serve to
@@ -107,7 +110,26 @@ class ReflectorData {
   /// `List` containing `Symbol` values for the names of named parameters.
   final List<List>? parameterListShapes;
 
+  /// The classes of other segments this one refers to, by [Type].
+  ///
+  /// A type index `i` of this segment (a superclass, a superinterface, a mixin,
+  /// a type variable's bound, the type of a member or parameter) at or beyond
+  /// `typeMirrors.length` stands for `externalTypes[i - typeMirrors.length]`:
+  /// a class declared in another segment, resolved through the reflector's
+  /// registry when it is first used ([typeMirrorAt]). Empty for the data of a
+  /// whole program, as every existing generated file writes it.
+  final List<Type> externalTypes;
+
   Map<Type, TypeMirror>? _typeToTypeMirrorCache;
+
+  /// The name this data was registered under ([registerReflectionData]);
+  /// `data` for the data of a whole program assigned to [data].
+  String get segmentName => _segmentName;
+  String _segmentName = 'data';
+
+  /// The segments of this data's reflector, this one among them; set when
+  /// it is registered.
+  _ReflectorSegments? _owner;
 
   ReflectorData(
     this.typeMirrors,
@@ -118,10 +140,40 @@ class ReflectorData {
     this.getters,
     this.setters,
     this.libraryMirrors,
-    this.parameterListShapes,
-  );
+    this.parameterListShapes, {
+    this.externalTypes = const <Type>[],
+  });
 
-  /// Returns a type mirror for the given [type].
+  /// Whether the type index [index] refers to a class of another segment
+  /// ([externalTypes]).
+  bool isExternalTypeIndex(int index) => index >= typeMirrors.length;
+
+  /// The type mirror at type index [index]: one of [typeMirrors], or the
+  /// mirror of the class of another segment it refers to ([externalTypes]).
+  ///
+  /// Throws a [NoSuchCapabilityError] naming the class and this segment when
+  /// no registered segment of the reflector holds that class.
+  TypeMirror typeMirrorAt(int index) {
+    if (index < typeMirrors.length) return typeMirrors[index];
+    Type type = externalTypes[index - typeMirrors.length];
+    TypeMirror? result = _owner?.typeMirrorForType(type);
+    if (result == null) {
+      throw NoSuchCapabilityError(
+        'Segment `$_segmentName` refers to `$type`, '
+        'which no registered segment of its reflector holds',
+      );
+    }
+    return result;
+  }
+
+  /// The mirror [typeMirrorAt] answers for [index], or null when it refers to
+  /// a class no registered segment holds.
+  TypeMirror? _typeMirrorAtOrNull(int index) {
+    if (index < typeMirrors.length) return typeMirrors[index];
+    return _owner?.typeMirrorForType(externalTypes[index - typeMirrors.length]);
+  }
+
+  /// Returns a type mirror for the given [type], of this segment only.
   ///
   /// Returns `null` if the given class is not marked for reflection.
   TypeMirror? typeMirrorForType(Type type) {
@@ -146,6 +198,19 @@ class ReflectorData {
       typeToTypeMirrorCache[Never] = NeverMirrorImpl();
     }
     return typeToTypeMirrorCache[type];
+  }
+
+  /// Binds every mirror of this segment to it, so that their indices are
+  /// read in this segment's tables.
+  void _bindMirrors() {
+    for (Object? mirror in [
+      ...typeMirrors,
+      ...?memberMirrors,
+      ...?parameterMirrors,
+      ...?libraryMirrors,
+    ]) {
+      if (mirror is _DataCaching) mirror._dataCache = this;
+    }
   }
 
   ClassMirror? classMirrorForInstance(Object? instance) {
@@ -173,23 +238,234 @@ const String pleaseInitializeMessage =
     'Please make sure that the first action taken by your program\n'
     'in `main` is to call `initializeReflection()`.';
 
-/// This mapping contains the mirror-data for each reflector.
-/// It will be initialized in the generated code.
-Map<Reflection, ReflectorData> data = throw StateError(
-  pleaseInitializeMessage,
-);
+/// The segments of reflection data of each reflector; null until the
+/// program assigns [data] or registers a segment.
+Map<Reflection, _ReflectorSegments>? _registry;
+
+/// Counts changes of [_registry]; a value computed across segments (the
+/// composed `instanceMembers` of a class) is computed again when it moved.
+int _registryGeneration = 0;
+
+Map<Reflection, _ReflectorSegments> _initializedRegistry() =>
+    _registry ?? (throw StateError(pleaseInitializeMessage));
+
+_ReflectorSegments _segmentsOf(Object reflector) =>
+    _initializedRegistry()[reflector] ??
+    (throw StateError(
+      'No reflection data is registered for the reflector $reflector.',
+    ));
+
+/// The mirror-data of each reflector, as a whole program's generated
+/// `initializeReflection()` assigns it: assigning replaces all reflection
+/// data with one segment per reflector.
+///
+/// Reading answers the first segment of each reflector. A program built from
+/// several segments registers each with [registerReflectionData] instead.
+Map<Reflection, ReflectorData> get data => UnmodifiableMapView({
+  for (MapEntry<Reflection, _ReflectorSegments> entry
+      in _initializedRegistry().entries)
+    entry.key: entry.value.segments.first,
+});
+
+set data(Map<Reflection, ReflectorData> value) {
+  _registry = {
+    for (MapEntry<Reflection, ReflectorData> entry in value.entries)
+      entry.key: _ReflectorSegments()..add(entry.value, 'data'),
+  };
+  _registryGeneration++;
+}
+
+bool _memberSymbolMapInitialized = false;
+Map<Symbol, String>? _memberSymbolMap;
 
 /// This mapping translates symbols to strings for the covered members.
-/// It will be initialized in the generated code.
-Map<Symbol, String>? memberSymbolMap = throw StateError(
-  pleaseInitializeMessage,
-);
+/// It will be initialized in the generated code; [registerReflectionData]
+/// adds each segment's share.
+Map<Symbol, String>? get memberSymbolMap {
+  if (!_memberSymbolMapInitialized) throw StateError(pleaseInitializeMessage);
+  return _memberSymbolMap;
+}
+
+set memberSymbolMap(Map<Symbol, String>? value) {
+  _memberSymbolMap = value;
+  _memberSymbolMapInitialized = true;
+}
+
+/// Registers one segment of reflection data: for each reflector in
+/// [segmentData], its [ReflectorData] for the classes the segment holds, and
+/// the segment's share of the member-symbol map.
+///
+/// A program may consist of several segments, each generated for a part of
+/// it (a package), registered in any order and at any time, also after
+/// reflection was first used. Within a segment indices are local; a segment
+/// refers to a class of another by its `Type` ([ReflectorData.externalTypes]),
+/// resolved through the reflector's registry when first used. The
+/// `instanceMembers` of a class whose superclass chain leaves its segment are
+/// composed from its own and those of that superclass, by name, its own
+/// winning.
+///
+/// [segment] names the segment in error messages. A class registered by two
+/// segments for the same reflector is an error naming the class and both
+/// segments when assertions are enabled; without them the first registration
+/// wins. Assigning [data] replaces every registered segment.
+void registerReflectionData(
+  Map<Reflection, ReflectorData> segmentData, {
+  Map<Symbol, String>? memberSymbolMap,
+  required String segment,
+}) {
+  Map<Reflection, _ReflectorSegments> registry = _registry ??= {};
+  for (MapEntry<Reflection, ReflectorData> entry in segmentData.entries) {
+    _ReflectorSegments segments = registry.putIfAbsent(
+      entry.key,
+      () => _ReflectorSegments(),
+    );
+    assert(segments._checkNoDuplicate(entry.value, segment, entry.key));
+    segments.add(entry.value, segment);
+  }
+  if (memberSymbolMap != null) {
+    _memberSymbolMap = {...?_memberSymbolMap, ...memberSymbolMap};
+  }
+  _memberSymbolMapInitialized = true;
+  _registryGeneration++;
+}
+
+/// The segments of reflection data of one reflector, in registration order,
+/// and what is looked up across them.
+///
+/// With one segment every lookup is that segment's own, exactly as before
+/// segments existed.
+class _ReflectorSegments {
+  final List<ReflectorData> segments = <ReflectorData>[];
+
+  Map<Type, TypeMirror>? _typeMirrors;
+  Map<String, InvokerOfGetter>? _getters;
+  Map<String, InvokerOfSetter>? _setters;
+
+  void add(ReflectorData segment, String name) {
+    segment._segmentName = name;
+    segment._owner = this;
+    if (segments.isNotEmpty) {
+      // The first segment's mirrors find it without being told
+      // ([_DataCaching._data]); every later one's are bound to their own.
+      segment._bindMirrors();
+    }
+    segments.add(segment);
+    _typeMirrors = null;
+    _getters = null;
+    _setters = null;
+  }
+
+  /// Whether [segment] registers a class a registered segment holds already;
+  /// throws a [StateError] naming the class and both segments if so.
+  bool _checkNoDuplicate(
+    ReflectorData segment,
+    String name,
+    Reflection reflector,
+  ) {
+    for (var i = 0; i < segment.supportedClassCount; ++i) {
+      Type type = segment.types[i];
+      if (type is FakeType) continue;
+      for (ReflectorData other in segments) {
+        if (other.types.take(other.supportedClassCount).contains(type)) {
+          throw StateError(
+            '`$type` is registered twice for $reflector: '
+            'by segment `${other._segmentName}` and by segment `$name`.',
+          );
+        }
+      }
+    }
+    return true;
+  }
+
+  TypeMirror? typeMirrorForType(Type type) {
+    if (segments.length == 1) return segments.first.typeMirrorForType(type);
+    TypeMirror? result = (_typeMirrors ??= _buildTypeMirrors())[type];
+    if (result != null || type is! FakeType) return result;
+    // A mixin application is named by a `FakeType`, which only means
+    // something inside its segment: look it up segment by segment.
+    for (ReflectorData segment in segments) {
+      result = segment.typeMirrorForType(type);
+      if (result != null) return result;
+    }
+    return null;
+  }
+
+  Map<Type, TypeMirror> _buildTypeMirrors() {
+    var result = <Type, TypeMirror>{};
+    for (ReflectorData segment in segments) {
+      for (var i = 0; i < segment.supportedClassCount; ++i) {
+        Type type = segment.types[i];
+        // Mixin applications stay inside their segment (see above), so two
+        // segments naming theirs alike cannot clash.
+        if (type is FakeType) continue;
+        // A class registered twice: the first registration wins.
+        result.putIfAbsent(type, () => segment.typeMirrors[i]);
+      }
+    }
+    result[_typeOf<void>()] = VoidMirrorImpl();
+    result[dynamic] = DynamicMirrorImpl();
+    result[Never] = NeverMirrorImpl();
+    return result;
+  }
+
+  ClassMirror? classMirrorForInstance(Object? instance) {
+    if (segments.length == 1) {
+      return segments.first.classMirrorForInstance(instance);
+    }
+    TypeMirror? result = typeMirrorForType(instance.runtimeType);
+    if (result is ClassMirror) return result;
+    for (ReflectorData segment in segments) {
+      for (TypeMirror typeMirror in segment.typeMirrors) {
+        if (typeMirror is GenericClassMirrorImpl &&
+            typeMirror._isGenericRuntimeTypeOf(instance)) {
+          return _createInstantiatedGenericClass(
+            typeMirror,
+            instance.runtimeType,
+            null,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Whether a segment holds [type] among its types.
+  bool holdsType(Type type) =>
+      segments.any((ReflectorData segment) => segment.types.contains(type));
+
+  InvokerOfGetter? getter(String name) {
+    if (segments.length == 1) return segments.first.getters[name];
+    return (_getters ??= {
+      for (ReflectorData segment in segments.reversed) ...segment.getters,
+    })[name];
+  }
+
+  InvokerOfSetter? setter(String name) {
+    if (segments.length == 1) return segments.first.setters[name];
+    return (_setters ??= {
+      for (ReflectorData segment in segments.reversed) ...segment.setters,
+    })[name];
+  }
+
+  Iterable<ClassMirror> get annotatedClasses => segments.expand(
+    (ReflectorData segment) => segment.typeMirrors.whereType<ClassMirror>(),
+  );
+
+  /// The library mirrors of every segment, or null without the capability.
+  List<LibraryMirror>? get libraryMirrors {
+    if (segments.first.libraryMirrors == null) return null;
+    return [for (ReflectorData segment in segments) ...?segment.libraryMirrors];
+  }
+}
 
 abstract class _DataCaching {
   // TODO(eernst) clarify: When we have some substantial pieces of code using
   // reflection, perform some experiments to detect how useful it is to have
   // this kind of caching.
 
+  /// The segment this mirror belongs to: bound when the segment is
+  /// registered after another of the same reflector, or when a mirror is
+  /// created from another; otherwise the reflector's first segment.
   ReflectorData? _dataCache;
   ReflectionImpl get _reflector;
 
@@ -198,11 +474,15 @@ abstract class _DataCaching {
     if (dataCache == null) {
       // We should never call this method except from a mirror, and we should
       // never have a mirror unless it has a reflector, so it should never be
-      // null.
-      _dataCache = dataCache = data[_reflector]!;
+      // null. A mirror not bound to a segment belongs to the first one: every
+      // later segment's mirrors are bound when it is registered.
+      _dataCache = dataCache = _segmentsOf(_reflector).segments.first;
     }
     return dataCache;
   }
+
+  /// The segments of this mirror's reflector.
+  _ReflectorSegments get _segments => _segmentsOf(_reflector);
 }
 
 class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
@@ -213,7 +493,7 @@ class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
   final Object? reflectee;
 
   _InstanceMirrorImpl(this.reflectee, this._reflector) {
-    _type = _data.classMirrorForInstance(reflectee) as ClassMirrorBase?;
+    _type = _segments.classMirrorForInstance(reflectee) as ClassMirrorBase?;
     if (_type == null) {
       // If there is no `TypeCapability` and also no `InstanceInvokeCapability`
       // then can do almost nothing. Nevertheless, we can still offer a
@@ -222,7 +502,7 @@ class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
       // not offer an instance mirror (even such a very weak one) for a
       // completely unsupported class, so we still insist that the runtime
       // type of the reflectee is known.
-      if (!_data.types.contains(reflectee.runtimeType)) {
+      if (!_segments.holdsType(reflectee.runtimeType)) {
         throw NoSuchCapabilityError(
           'Reflecting on un-marked type "${reflectee.runtimeType}"',
         );
@@ -264,7 +544,7 @@ class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
     }
 
     // Obtain the tear-off closure for the method that we will invoke.
-    Function? methodTearer = _data.getters[methodName];
+    Function? methodTearer = _segments.getter(methodName);
     // If not found then we definitely have a no-such-method event.
     if (methodTearer == null) fail();
     // The tear-off exists, but we may still call it incorrectly, so we need
@@ -360,7 +640,7 @@ class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
 
   @override
   Object? invokeGetter(String getterName) {
-    Function? getter = _data.getters[getterName];
+    Function? getter = _segments.getter(getterName);
     if (getter != null) {
       return getter(reflectee);
     }
@@ -376,7 +656,7 @@ class _InstanceMirrorImpl extends _DataCaching implements InstanceMirror {
     String setterName = _isSetterName(name)
         ? name
         : _getterNameToSetterName(name);
-    Object? Function(Object?, Object?)? setter = _data.setters[setterName];
+    Object? Function(Object?, Object?)? setter = _segments.setter(setterName);
     if (setter != null) {
       return setter(reflectee, value);
     }
@@ -466,7 +746,7 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
           'without capability',
         );
       }
-      return _data.typeMirrors[i] as ClassMirror;
+      return _data.typeMirrorAt(i) as ClassMirror;
     }).toList();
   }
 
@@ -564,10 +844,40 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
 
   Map<String, MethodMirror>? _instanceMembers;
 
+  /// The [_registryGeneration] [_instanceMembers] was computed in.
+  int _instanceMembersGeneration = -1;
+
+  /// The nearest superclass of this class that its segment does not hold:
+  /// the superclass chain is followed inside the segment until a superclass
+  /// index refers to another segment ([ReflectorData.externalTypes]). Null
+  /// when the chain stays in the segment, ends, is not covered, or leads to a
+  /// class no registered segment holds.
+  ClassMirrorBase? get _ancestorOfAnotherSegment {
+    ClassMirrorBase current = this;
+    while (true) {
+      int? index = current._superclassIndex;
+      if (index == null || index == noCapabilityIndex) return null;
+      ReflectorData segment = current._data;
+      TypeMirror? superclass = segment._typeMirrorAtOrNull(index);
+      if (superclass is! ClassMirrorBase) return null;
+      if (segment.isExternalTypeIndex(index)) return superclass;
+      current = superclass;
+    }
+  }
+
+  /// The instance members: those the generator listed for this class, plus,
+  /// when its superclass chain leaves its segment, the instance members of
+  /// that superclass ([_ancestorOfAnotherSegment]) not overridden here.
+  ///
+  /// The generator's list holds every member it could index, inherited ones
+  /// included, so a class whose chain stays in its segment (every class of a
+  /// one-segment program) gets exactly that list. Computed on first use and
+  /// again after a segment is registered, which may resolve the superclass.
   @override
   Map<String, MethodMirror> get instanceMembers {
     Map<String, MethodMirror>? instanceMembers = _instanceMembers;
-    if (instanceMembers == null) {
+    if (instanceMembers == null ||
+        _instanceMembersGeneration != _registryGeneration) {
       List<int>? instanceMemberIndices = _instanceMemberIndices;
       if (instanceMemberIndices == null) {
         throw NoSuchCapabilityError(
@@ -581,8 +891,17 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
         result[declarationMirror.simpleName] =
             declarationMirror as MethodMirror;
       }
+      ClassMirrorBase? inheritedFrom = _ancestorOfAnotherSegment;
+      if (inheritedFrom != null) {
+        // Overrides win: a name listed here stays this class's member.
+        for (MapEntry<String, MethodMirror> inherited
+            in inheritedFrom.instanceMembers.entries) {
+          result.putIfAbsent(inherited.key, () => inherited.value);
+        }
+      }
       _instanceMembers = instanceMembers =
           UnmodifiableMapView<String, MethodMirror>(result);
+      _instanceMembersGeneration = _registryGeneration;
     }
     return instanceMembers;
   }
@@ -626,7 +945,7 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
         'Attempt to get mixin from "$simpleName" without capability',
       );
     }
-    return _data.typeMirrors[_mixinIndex] as ClassMirror;
+    return _data.typeMirrorAt(_mixinIndex) as ClassMirror;
   }
 
   bool _checkParameterListShape(
@@ -690,22 +1009,36 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
       // such a method in the program, but not in the receiver class/instance;
       // hence, the check has failed.
       if (methodMirror == null) return false;
-      if (methodMirror is ImplicitGetterMirrorImpl) {
-        return numberOfPositionalArguments == 0 &&
-            (namedArgumentNames == null || namedArgumentNames.isEmpty);
-      } else if (methodMirror is ImplicitSetterMirrorImpl) {
-        return numberOfPositionalArguments == 1 &&
-            (namedArgumentNames == null || namedArgumentNames.isEmpty);
-      }
-      // We do not expect other kinds of method mirrors than the accessors and
-      // `MethodMirrorImpl`
-      var methodMirrorImpl = methodMirror as MethodMirrorImpl;
-      // Let the [methodMirrorImpl] check it based on declaration mirrors.
-      return methodMirrorImpl._isArgumentListShapeAppropriate(
+      return _isArgumentListShapeOf(
+        methodMirror,
         numberOfPositionalArguments,
         namedArgumentNames,
       );
     }
+  }
+
+  /// Whether an argument list of that shape fits [methodMirror], decided
+  /// from its declaration mirrors.
+  static bool _isArgumentListShapeOf(
+    MethodMirror methodMirror,
+    int numberOfPositionalArguments,
+    Iterable<Symbol>? namedArgumentNames,
+  ) {
+    if (methodMirror is ImplicitGetterMirrorImpl) {
+      return numberOfPositionalArguments == 0 &&
+          (namedArgumentNames == null || namedArgumentNames.isEmpty);
+    } else if (methodMirror is ImplicitSetterMirrorImpl) {
+      return numberOfPositionalArguments == 1 &&
+          (namedArgumentNames == null || namedArgumentNames.isEmpty);
+    }
+    // We do not expect other kinds of method mirrors than the accessors and
+    // `MethodMirrorImpl`
+    var methodMirrorImpl = methodMirror as MethodMirrorImpl;
+    // Let the [methodMirrorImpl] check it based on declaration mirrors.
+    return methodMirrorImpl._isArgumentListShapeAppropriate(
+      numberOfPositionalArguments,
+      namedArgumentNames,
+    );
   }
 
   bool _checkInstanceParameterListShape(
@@ -713,6 +1046,20 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
     int numberOfPositionalArguments,
     Iterable<Symbol>? namedArgumentNames,
   ) {
+    Map<String, int>? parameterListShapes = _parameterListShapes;
+    if (parameterListShapes != null &&
+        !parameterListShapes.containsKey(methodName)) {
+      // The shape table holds the members of this segment only; one
+      // inherited from a class of another segment is in that class's table.
+      ClassMirrorBase? inheritedFrom = _ancestorOfAnotherSegment;
+      if (inheritedFrom != null) {
+        return inheritedFrom._checkInstanceParameterListShape(
+          methodName,
+          numberOfPositionalArguments,
+          namedArgumentNames,
+        );
+      }
+    }
     return _checkParameterListShape(
       methodName,
       numberOfPositionalArguments,
@@ -858,7 +1205,7 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
 
   @override
   Function invoker(String memberName) {
-    Function? getter = _data.getters[memberName];
+    Function? getter = _segments.getter(memberName);
     if (getter == null) {
       throw reflectionNoSuchGetterError(reflectedType, memberName, [], {});
     }
@@ -1002,7 +1349,7 @@ abstract class ClassMirrorBase<T extends Object> extends _DataCaching implements
       );
     }
     if (_superclassIndex == null) return null; // Superclass of [Object].
-    return _data.typeMirrors[_superclassIndex] as ClassMirrorBase?;
+    return _data.typeMirrorAt(_superclassIndex) as ClassMirrorBase?;
   }
 }
 
@@ -1137,13 +1484,21 @@ class GenericClassMirrorImpl<T extends Object> extends ClassMirrorBase<T> {
     this._dynamicReflectedTypeIndex,
   );
 
-  InstantiatedGenericClassMirrorImpl<T> createInstantiatedGenericClassMirror( Object? instance, List<int>? reflectedTypeArgumentIndices, [ int? descriptor]) {
+  /// [typeArgumentSource] is the segment whose `types` the
+  /// [reflectedTypeArgumentIndices] index; by default this class's own.
+  InstantiatedGenericClassMirrorImpl<T> createInstantiatedGenericClassMirror(
+    Object? instance,
+    List<int>? reflectedTypeArgumentIndices, [
+    int? descriptor,
+    ReflectorData? typeArgumentSource,
+  ]) {
     return _createInstantiatedGenericClass<T>(
-            this,
-            instance.runtimeType,
-            reflectedTypeArgumentIndices,
-            descriptor,
-          );
+      this,
+      instance.runtimeType,
+      reflectedTypeArgumentIndices,
+      descriptor,
+      typeArgumentSource,
+    );
   }
 
   @override
@@ -1196,7 +1551,7 @@ class GenericClassMirrorImpl<T extends Object> extends ClassMirrorBase<T> {
     var result = <TypeVariableMirror>[];
     for (int typeVariableIndex in typeVariableIndices) {
       var typeVariableMirror =
-          _data.typeMirrors[typeVariableIndex] as TypeVariableMirror;
+          _data.typeMirrorAt(typeVariableIndex) as TypeVariableMirror;
       result.add(typeVariableMirror);
     }
     return List<TypeVariableMirror>.unmodifiable(result);
@@ -1263,6 +1618,10 @@ class InstantiatedGenericClassMirrorImpl<T extends Object> extends ClassMirrorBa
   // not yet supported for method `reflectedTypeArguments`.
   final List<int>? _reflectedTypeArgumentIndices;
 
+  /// The segment whose `types` [_reflectedTypeArgumentIndices] index; null:
+  /// this mirror's own segment.
+  ReflectorData? _typeArgumentSource;
+
   InstantiatedGenericClassMirrorImpl(
     super.simpleName,
     super.qualifiedName,
@@ -1312,8 +1671,11 @@ class InstantiatedGenericClassMirrorImpl<T extends Object> extends ClassMirrorBa
     if (reflectedTypeArgumentIndices == null) {
       throw unimplementedError('reflectedTypeArguments');
     }
+    // The indices were given by the mirror this one was created from, in its
+    // segment's types, which need not be this class's segment.
+    ReflectorData source = _typeArgumentSource ?? _data;
     return reflectedTypeArgumentIndices
-        .map((int index) => _data.types[index])
+        .map((int index) => source.types[index])
         .toList();
   }
 
@@ -1408,6 +1770,7 @@ InstantiatedGenericClassMirrorImpl<T> _createInstantiatedGenericClass<T extends 
   Type? reflectedType,
   List<int>? reflectedTypeArguments, [
   int? descriptor,
+  ReflectorData? typeArgumentSource,
 ]) {
   // TODO(eernst) implement: Pass a representation of type arguments to this
   // method, and create an instantiated generic class which includes that
@@ -1433,7 +1796,10 @@ InstantiatedGenericClassMirrorImpl<T> _createInstantiatedGenericClass<T extends 
     genericClassMirror,
     reflectedType,
     reflectedTypeArguments,
-  );
+  )
+    // It reads the generic class's indices, so it belongs to its segment.
+    .._dataCache = genericClassMirror._data
+    .._typeArgumentSource = typeArgumentSource;
 }
 
 class TypeVariableMirrorImpl<T extends Object> extends _DataCaching
@@ -1515,7 +1881,7 @@ class TypeVariableMirrorImpl<T extends Object> extends _DataCaching
         'variable mirror without capability.',
       );
     }
-    return _data.typeMirrors[upperBoundIndex];
+    return _data.typeMirrorAt(upperBoundIndex);
   }
 
   @override
@@ -1639,7 +2005,7 @@ class TypeVariableMirrorImpl<T extends Object> extends _DataCaching
         'without capability',
       );
     }
-    return _data.typeMirrors[_ownerIndex];
+    return _data.typeMirrorAt(_ownerIndex);
   }
 }
 
@@ -1957,7 +2323,7 @@ class MethodMirrorImpl extends _DataCaching implements MethodMirror {
     }
     return isTopLevel
         ? _data.libraryMirrors![_ownerIndex]
-        : _data.typeMirrors[_ownerIndex];
+        : _data.typeMirrorAt(_ownerIndex);
   }
 
   @override
@@ -2063,12 +2429,14 @@ class MethodMirrorImpl extends _DataCaching implements MethodMirror {
       );
     }
     if (_hasClassReturnType) {
-      TypeMirror typeMirror = _data.typeMirrors[_returnTypeIndex];
+      TypeMirror typeMirror = _data.typeMirrorAt(_returnTypeIndex);
       return _hasGenericReturnType
           ? _createInstantiatedGenericClass(
               typeMirror as GenericClassMirrorImpl,
               null,
               _reflectedTypeArgumentsOfReturnType,
+              null,
+              _data,
             )
           : typeMirror;
     }
@@ -2465,15 +2833,17 @@ abstract class VariableMirrorBase extends _DataCaching
       );
     }
     if (_isClassType) {
-      TypeMirror typeMirror = _data.typeMirrors[_classMirrorIndex];
+      TypeMirror typeMirror = _data.typeMirrorAt(_classMirrorIndex);
       if (typeMirror.isNullable != _isNullable ||
           typeMirror.isNonNullable != _isNonNullable) {
         if (_isGenericType) {
-          return (typeMirror as GenericClassMirrorImpl).createInstantiatedGenericClassMirror(
-            hasReflectedType ? reflectedType : null,
-            _reflectedTypeArguments,
-            _descriptor,
-          );
+          return (typeMirror as GenericClassMirrorImpl)
+              .createInstantiatedGenericClassMirror(
+                hasReflectedType ? reflectedType : null,
+                _reflectedTypeArguments,
+                _descriptor,
+                _data,
+              );
         } else {
           var classMirror = typeMirror as NonGenericClassMirrorImpl;
           return NonGenericClassMirrorImpl(
@@ -2494,15 +2864,19 @@ abstract class VariableMirrorBase extends _DataCaching
             classMirror._superinterfaceIndices,
             classMirror._metadata,
             classMirror._parameterListShapes,
-          );
+          )
+            // It reads the class's indices, so it belongs to its segment.
+            .._dataCache = classMirror._data;
         }
       } else {
         return _isGenericType
-            ? (typeMirror as GenericClassMirrorImpl).createInstantiatedGenericClassMirror(
-                hasReflectedType ? reflectedType : null,
-                _reflectedTypeArguments,
-                _descriptor,
-              )
+            ? (typeMirror as GenericClassMirrorImpl)
+                  .createInstantiatedGenericClassMirror(
+                    hasReflectedType ? reflectedType : null,
+                    _reflectedTypeArguments,
+                    _descriptor,
+                    _data,
+                  )
             : typeMirror;
       }
     }
@@ -2565,7 +2939,7 @@ class VariableMirrorImpl extends VariableMirrorBase {
     }
     return isTopLevel
         ? _data.libraryMirrors![_ownerIndex]
-        : _data.typeMirrors[_ownerIndex];
+        : _data.typeMirrorAt(_ownerIndex);
   }
 
   @override
@@ -2933,7 +3307,8 @@ abstract class ReflectionImpl extends ReflectionBase
 
   @override
   bool canReflect(Object reflectee) {
-    return data[this]?.classMirrorForInstance(reflectee) != null;
+    return _initializedRegistry()[this]?.classMirrorForInstance(reflectee) !=
+        null;
   }
 
   @override
@@ -2949,12 +3324,13 @@ abstract class ReflectionImpl extends ReflectionBase
 
   @override
   bool canReflectType(Type type) {
-    return _hasTypeCapability && data[this]?.typeMirrorForType(type) != null;
+    return _hasTypeCapability &&
+        _initializedRegistry()[this]?.typeMirrorForType(type) != null;
   }
 
   @override
   TypeMirror reflectType(Type type) {
-    TypeMirror? result = data[this]!.typeMirrorForType(type);
+    TypeMirror? result = _segmentsOf(this).typeMirrorForType(type);
     if (result == null || !_hasTypeCapability) {
       throw NoSuchCapabilityError(
         'Reflecting on type `$type` without capability',
@@ -2965,8 +3341,8 @@ abstract class ReflectionImpl extends ReflectionBase
 
   @override
   LibraryMirror findLibrary(String libraryName) {
-    ReflectorData reflectorData = data[this]!;
-    if (reflectorData.libraryMirrors == null) {
+    List<LibraryMirror>? libraryMirrors = _segmentsOf(this).libraryMirrors;
+    if (libraryMirrors == null) {
       throw NoSuchCapabilityError(
         'Using `findLibrary` without capability. '
         'Try adding `libraryCapability`.',
@@ -2976,7 +3352,7 @@ abstract class ReflectionImpl extends ReflectionBase
     // is anything other than one library with a matching name.
     var matchCount = 0;
     LibraryMirror? matchingLibrary;
-    for (LibraryMirror libraryMirror in reflectorData.libraryMirrors!) {
+    for (LibraryMirror libraryMirror in libraryMirrors) {
       if (libraryMirror.qualifiedName == libraryName) {
         matchCount++;
         matchingLibrary = libraryMirror;
@@ -2994,15 +3370,15 @@ abstract class ReflectionImpl extends ReflectionBase
 
   @override
   Map<Uri, LibraryMirror> get libraries {
-    ReflectorData reflectorData = data[this]!;
-    if (reflectorData.libraryMirrors == null) {
+    List<LibraryMirror>? libraryMirrors = _segmentsOf(this).libraryMirrors;
+    if (libraryMirrors == null) {
       throw NoSuchCapabilityError(
         'Using `libraries` without capability. '
         'Try adding `libraryCapability`.',
       );
     }
     var result = <Uri, LibraryMirror>{};
-    for (LibraryMirror library in reflectorData.libraryMirrors!) {
+    for (LibraryMirror library in libraryMirrors) {
       result[library.uri] = library;
     }
     return UnmodifiableMapView(result);
@@ -3010,9 +3386,7 @@ abstract class ReflectionImpl extends ReflectionBase
 
   @override
   Iterable<ClassMirror> get annotatedClasses {
-    return List<ClassMirror>.unmodifiable(
-      data[this]!.typeMirrors.whereType<ClassMirror>(),
-    );
+    return List<ClassMirror>.unmodifiable(_segmentsOf(this).annotatedClasses);
   }
 }
 

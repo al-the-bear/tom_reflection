@@ -13,6 +13,8 @@ export 'src/reflection/reflection_builder_based.dart'
     show
         data,
         memberSymbolMap,
+        // A program built from several generated segments registers each:
+        registerReflectionData,
         ReflectorData,
         ReflectionImpl,
         // Mirror implementation classes used by generated code:

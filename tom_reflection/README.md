@@ -39,7 +39,7 @@ Because capabilities gate what the generator emits, a reflector that only needs
 is the core idea inherited from `reflectable`: pay only for the reflection you
 use.
 
-```
+```text
    annotate            generate                 run
 @myReflector  ─────►  *.reflection.dart  ─────►  myReflector.reflect(obj)
    class Foo          (capability-gated)          .invoke('bar', [...])
@@ -311,7 +311,7 @@ for (final c in myReflector.annotatedClasses) {
 
 ## Architecture
 
-```
+```text
 package:tom_reflection/tom_reflection.dart   (public API)
 ├── Reflection / ReflectionInterface         the reflector base + contract
 ├── capability.dart  ─────────────────────►  ReflectCapability hierarchy
@@ -325,6 +325,41 @@ generated *.reflection.dart  (per target file, by tom_reflection_generator)
 The public library re-exports `capability.dart` and `mirrors.dart`. Generated
 files import the internal `generated.dart` barrel (mirror implementation classes,
 `ReflectorData`) — never import that directly from app code.
+
+### Several segments in one program
+
+A generated file's `initializeReflection()` assigns the data of a whole
+program (`data = …`), so one program installs one generated file. The runtime
+also takes reflection data in **segments**, each registered on its own with
+`registerReflectionData` (exported by `generated.dart`, for generated code):
+
+```dart
+r.registerReflectionData(_data, memberSymbolMap: _memberSymbolMap, segment: 'my_package');
+```
+
+- A segment holds, per reflector, the data of the classes it was generated
+  for (a package's), with indices local to it, and its share of the
+  member-symbol map. Segments are registered in any order, also after
+  reflection was first used.
+- A segment refers to a class of another segment by its `Type`
+  (`ReflectorData.externalTypes`): a type index beyond the segment's own type
+  mirrors names it, and it is looked up across the reflector's segments when
+  first used.
+- `instanceMembers` of a class whose superclass chain leaves its segment are
+  composed from its own and that superclass's, by name, its own winning;
+  invocations of an inherited member are checked against the class that
+  declares it.
+- `reflectType`, `canReflect`, `canReflectType`, `reflect`, `annotatedClasses`,
+  `libraries` and `Reflection.getInstance` answer across all segments.
+- A class registered by two segments of one reflector is an error naming the
+  class and both segments while assertions are enabled; in a release build the
+  first registration wins. Mixin applications (named by a `FakeType`) stay
+  inside their segment, so two segments cannot clash on them.
+- Assigning `data` replaces every registered segment, as before. A program of
+  one generated file is unchanged.
+
+The generator emits whole-program files today; emitting a package's own
+classes as a segment is the next step of the reflection-speed work.
 
 ### Key types
 
@@ -343,7 +378,7 @@ files import the internal `generated.dart` barrel (mirror implementation classes
 
 ## Ecosystem
 
-```
+```text
 tom_reflection            (this package — runtime mirror library)
       ▲
       │ dev-dependency (generation only)
