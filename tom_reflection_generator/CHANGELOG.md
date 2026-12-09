@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0
+
+### Added — `--segment-only`
+
+`--segment-only` processes only a package's reflection segment, not its
+configured targets: `--check --segment-only` is the check a package's segment
+gets before the package is published (a published segment cannot be
+regenerated in a consumer's pub cache), `--segment-only` alone regenerates it.
+A package without `reflection_segment: true` fails it, naming the setting,
+instead of passing with nothing checked.
+
 ## 1.12.0
 
 Requires tom_reflection 1.1.0 (the runtime's segment registry).

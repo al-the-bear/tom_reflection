@@ -54,9 +54,29 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
     // positional args > buildkit.yaml section > build.yaml fallback).
     final resolved = _resolveTargets(projectPath, args);
 
+    // --segment-only: the segment alone (the check a package's segment gets
+    // before it is published), never the configured targets. A package that
+    // has not opted in has nothing to check, which is a mistake to report,
+    // not a success: the caller asked about a segment.
+    final segmentOnly = _flag(args, 'segment-only');
+    if (segmentOnly && !resolved.segment) {
+      // The runner sets the exit status from the item but does not print its
+      // error; say why here.
+      final error =
+          '--segment-only: ${context.relativePath} has no reflection segment '
+          '(reflection_segment: true in build.yaml or buildkit.yaml)';
+      stderr.writeln(error);
+      return ItemResult.failure(
+        path: projectPath,
+        name: context.name,
+        error: error,
+      );
+    }
+    final targets = segmentOnly ? const <String>[] : resolved.targets;
+
     // Skip-success when the project opts out (no targets from any source and
     // no reflection segment).
-    if (resolved.targets.isEmpty && !resolved.segment) {
+    if (targets.isEmpty && !resolved.segment) {
       if (verbose) {
         print('  ${context.relativePath}: no reflection targets, skipping');
       }
@@ -72,7 +92,7 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
     try {
       final result = await generateReflection(
         projectRoot: projectPath,
-        targets: resolved.targets,
+        targets: targets,
         options: ReflectionGenerationOptions(
           packageName: resolved.packageName,
           outputExtension: resolved.outputExtension,

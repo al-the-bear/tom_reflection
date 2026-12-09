@@ -41,6 +41,7 @@ dart run tom_reflection_generator [command] [options] <targets...>
 | `--useAllCapabilities` | — | Use all capabilities (full reflection) |
 | `--check` | — | Verify committed output instead of writing it; fail on drift |
 | `--timings` | — | After the run, print where its time went (per phase, per origin, lookups); output unchanged |
+| `--segment-only` | — | Process only the package's reflection segment, not its configured targets; with `--check`, the check before publishing (§ 8.5) |
 | `--no-link` | — | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
 | `--verbose` | `-v` | Enable verbose output |
 | `--help` | `-h` | Show usage help |
@@ -167,6 +168,7 @@ dart run build_runner build --delete-conflicting-outputs
 | `--useAllCapabilities` | `false` | Generate full reflection metadata |
 | `--check` | `false` | Compare against committed output instead of writing it |
 | `--timings` | `false` | Print a timing breakdown of the run; output unchanged |
+| `--segment-only` | `false` | Process only the package's reflection segment (§ 8.5) |
 | `--no-link` | `false` | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
 
 ---
@@ -268,6 +270,24 @@ from the pub cache are left out with a warning, their classes generated into
 the seed. Without any usable segment the seed is the same as without linking;
 `--no-link` turns linking off. Details: `doc/reflection_generator.md`
 § Linking a program.
+
+### 8.5 Publishing a package with a segment
+
+A published segment is used from the pub cache, where nothing regenerates it:
+a program linked against a stale one leaves it out (§ 8.4). So a package's
+segment must be current when the package is published:
+
+```bash
+dart run tom_reflection_generator --check --segment-only
+```
+
+checks only the segment and its manifest — not the package's configured
+targets — and fails when either is stale or missing; without `--check`,
+`--segment-only` regenerates them. A package without `reflection_segment: true`
+fails `--segment-only` with "has no reflection segment" rather than passing.
+In the Tom workspace the staged publishing script
+(`_bin/publishing/publish_staged.sh`) runs this check, and requires both files
+committed, before it stages a package.
 
 ---
 

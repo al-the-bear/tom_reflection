@@ -60,6 +60,7 @@ dart run tom_reflection_generator build --config custom.yaml
 | `--useAllCapabilities` | Use all capabilities instead of reflector-specified |
 | `--check` | Verify committed output instead of writing it (see [Check Mode](#check-mode)) |
 | `--timings` | After the run, print where its time went (see [Timing Breakdown](#timing-breakdown)) |
+| `--segment-only` | Process only the package's reflection segment, not its configured targets (see [Publishing a package with a segment](#publishing-a-package-with-a-segment)) |
 | `--no-link` | Generate the whole program into a seed, without linking it against segments (see [Linking a program](#linking-a-program)) |
 
 ### Examples
@@ -234,6 +235,27 @@ time, so two runs write the same bytes, wherever the package is checked out.
 `--check` compares the segment and its manifest with what the generator emits
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
+
+### Publishing a package with a segment
+
+A segment is shipped with its package (it is under `lib/`) and used from the
+pub cache, where nothing can regenerate it: a program linked against a stale
+published segment leaves it out and generates its classes into the seed again
+(see [Linking a program](#linking-a-program)). So the segment must be current
+when the package is published:
+
+```bash
+dart run tom_reflection_generator --check --segment-only
+```
+
+checks the segment and its manifest only, not the package's configured targets
+(its seeds, which are not what a consumer uses), and fails when either is stale
+or missing. `dart run tom_reflection_generator --segment-only` regenerates
+them. A package without `reflection_segment: true` fails `--segment-only`
+("has no reflection segment") instead of passing with nothing checked. In the
+Tom workspace, `_bin/publishing/publish_staged.sh` runs this check before it
+stages a package, and also requires both files to be committed, since the
+staged copy is built from the last commit.
 
 ### Linking a program
 

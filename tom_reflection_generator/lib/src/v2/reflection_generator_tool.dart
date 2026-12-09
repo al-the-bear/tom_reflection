@@ -68,6 +68,13 @@ const reflectionGeneratorOptions = <OptionDefinition>[
         'fail if any differs from what would be generated',
   ),
   OptionDefinition.flag(
+    name: 'segment-only',
+    description:
+        "Process only the package's reflection segment, not its configured "
+        'targets (with --check: the check before publishing); fails when the '
+        'package has no reflection_segment: true',
+  ),
+  OptionDefinition.flag(
     name: 'no-link',
     description:
         'Generate the whole program into a seed, without linking it against '
