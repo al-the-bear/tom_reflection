@@ -182,6 +182,79 @@ void main() {
     });
   });
 
+  group('one segment looked at and replaced', () {
+    setUp(registerAllSegments);
+
+    /// A copy of [data] whose lists and maps can be patched.
+    r.ReflectorData copyOf(r.ReflectorData data) => r.ReflectorData(
+      List.of(data.typeMirrors),
+      data.memberMirrors == null ? null : List.of(data.memberMirrors!),
+      data.parameterMirrors,
+      data.types,
+      data.supportedClassCount,
+      Map.of(data.getters),
+      Map.of(data.setters),
+      data.libraryMirrors,
+      data.parameterListShapes,
+      externalTypes: data.externalTypes,
+    );
+
+    test('reflectionDataOf names the segments in registration order', () {
+      expect(r.reflectionDataOf(segmentReflector).keys, [
+        'one',
+        'two',
+        'three',
+      ]);
+      expect(r.reflectionDataOf(otherReflector).keys, ['other']);
+    });
+
+    test('data assigned whole is the one segment `data`', () {
+      initializeReflection();
+      expect(r.reflectionDataOf(segmentReflector).keys, ['data']);
+    });
+
+    test('a patched copy takes its segment\'s place', () {
+      // Looked up first, so the replacement has to drop what was composed.
+      expect(segmentReflector.reflect(B()).invoke('twice', [4]), 8);
+      final copy = copyOf(r.reflectionDataOf(segmentReflector)['two']!)
+        ..getters['twice'] = (dynamic instance) =>
+            (int n) => -n;
+
+      r.replaceReflectionData(segmentReflector, 'two', copy);
+
+      expect(r.reflectionDataOf(segmentReflector).keys, [
+        'one',
+        'two',
+        'three',
+      ]);
+      expect(r.reflectionDataOf(segmentReflector)['two'], same(copy));
+      expect(segmentReflector.reflect(B()).invoke('twice', [4]), -4);
+      // The copy still resolves across the segments, both ways.
+      expect(classOf(C).superclass, same(classOf(B)));
+      expect(classOf(B).superclass, same(classOf(A)));
+      expect(classOf(B).instanceMembers.keys.toSet(), {
+        ...referenceInstanceMembers['B']!,
+      });
+    });
+
+    test('an unknown segment is refused, naming the registered ones', () {
+      expect(
+        () => r.replaceReflectionData(
+          segmentReflector,
+          'nine',
+          copyOf(r.reflectionDataOf(segmentReflector)['one']!),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (StateError e) => e.message,
+            'message',
+            contains('one, two, three'),
+          ),
+        ),
+      );
+    });
+  });
+
   group('registration order and registration after first use', () {
     test('a segment registered after reflection was used', () {
       r.registerReflectionData(segmentOne(), segment: 'one');
