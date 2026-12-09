@@ -1,0 +1,10 @@
+# What `dart pub publish` leaves out. A .pubignore replaces the .gitignore of
+# its folder for pub, so this restates .gitignore's rules first.
+.dart_tool/
+test/fixtures/*.reflection.dart
+
+# Packages of their own, inputs of segment_generation_test.dart and
+# link_step_test.dart: they import each other, which pub's validator reads as
+# dependencies of this package. The tests live in the repository only.
+test/fixtures/segment_packages/
+test/fixtures/link_packages/
