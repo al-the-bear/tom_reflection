@@ -92,7 +92,7 @@ regression.
 
 ## Architecture
 
-```
+```text
 test/<name>_test.dart              fixture source: reflector + annotated classes + assertions
 test/<name>_test.reflection.dart   committed expected generator output (regenerated, not edited)
 build.yaml                         generate_for: test/**_test.dart  → *.reflection.dart
@@ -103,7 +103,7 @@ the generator/runtime pair end to end.
 
 ## Ecosystem
 
-```
+```text
 tom_reflection            runtime mirror library  ─┐
 tom_reflection_generator  emits *.reflection.dart ─┤── both exercised end-to-end by
                                                     └► tom_reflection_test  (THIS PACKAGE)
@@ -117,8 +117,9 @@ For the build-time *structural* engine and its own checks, see
 
 - **Version:** 1.0.1 (`publish_to: none`).
 - **SDK:** Dart `^3.10.4`.
-- **Fixtures:** 72 `*_test.dart` suites, each with a committed expected
-  `*_test.reflection.dart`.
+- **Fixtures:** 73 `*_test.dart` suites, each with a committed expected
+  `*_test.reflection.dart` (306 tests, all passing; every seed up to date with
+  `tom_reflection_generator` 1.13.3).
 - **Role:** the reference oracle for engine-1 generator correctness.
 
 ## License

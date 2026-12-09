@@ -1,325 +1,221 @@
 # Reflection Generator Implementation
 
-Technical documentation for the Reflection Generator component in
-`tom_reflection_generator`.
+How `tom_reflection_generator` produces its output: the pipeline, the classes
+that carry it, the three kinds of output (a whole program, a linked seed, a
+package's segment), and what makes a run fast. Usage is in
+[reflection_generator.md](reflection_generator.md), the options in
+[reflectiongenerator_user_reference.md](reflectiongenerator_user_reference.md).
 
 ## Architecture
 
 ```text
-tom_reflection_generator/lib/src/reflection_generator/
-├── reflection_generator.dart     # Public exports
-├── generator_implementation.dart # Core generation logic
-├── library_resolver.dart         # Abstract resolver interface
-├── standalone_resolver.dart      # CLI resolver implementation
-├── build_runner_resolver.dart    # build_runner integration
-├── capabilities.dart             # Capability handling
-├── domain_classes.dart           # Domain model
-├── reflection_world.dart         # Reflection world model
-├── reflector_domain.dart         # Reflector processing
-├── type_descriptors.dart         # Type description generation
-├── encoding_constants.dart       # Output encoding
-└── ... (additional implementation files)
+lib/src/generation/
+└── reflection_generation.dart    # the pipeline: targets, summary stage, resolver,
+                                  # per-target generation, segments, the link session
+lib/src/reflection_generator/
+├── generator_implementation.dart # GeneratorImplementation: reflector discovery,
+│                                 # capabilities, world computation, output assembly
+├── reflection_world.dart         # the reflected world: reflectors and their classes
+├── reflector_domain.dart         # one reflector's classes and their mirror code
+├── domain_classes.dart           # per-class mirror data
+├── utility_classes.dart          # enumerators, the class set (segment mode, placeholders)
+├── segment.dart                  # segment emission and its manifest
+├── link.dart                     # linking a seed against segments
+├── capabilities.dart             # capability evaluation
+├── metadata_extractor.dart       # metadata of reflected elements
+├── constant_extractor.dart       # default values and other constants
+├── import_collector.dart         # the generated file's imports
+├── prefix_renumber.dart          # deterministic import prefixes
+├── library_resolver.dart         # LibraryResolver, FileId
+├── standalone_resolver.dart      # the CLI's resolver (analysis context, summaries)
+├── build_runner_resolver.dart    # the build_runner resolver
+└── ...                           # encodings, diagnostics, mixin applications, descriptors
 ```
+
+## The pipeline
+
+`generateReflection(projectRoot:, targets:, options:)` runs one project:
+
+1. **Targets.** The configured entry points (`build.yaml` `generate_for`, the
+   `tom_reflection_generator:` section of `buildkit.yaml`, or positional
+   arguments), and the package's segment when it opts in
+   (`reflection_segment: true`).
+2. **Summary cache stage** (`tom_analyzer_shared`). Dependencies are loaded from
+   analyzer summaries: `hosted` and `sdk` ones by version, `path` ones by a hash
+   of their `pubspec.yaml` and `lib/` sources. Missing summaries are built and
+   cached under `.tom/analyzer-cache/`.
+3. **Resolver.** A `StandaloneLibraryResolver` over one analysis context with
+   those summaries, for the whole run.
+4. **Per entry point** (`processReflectionFile`): the entry library is resolved,
+   the libraries it reaches are collected, and the file is generated. With
+   linking (the default), a `SegmentLinkSession` finds the segments of the
+   packages it reaches and the file is linked against them
+   (`buildLinkedMirrorLibrary`); without any usable segment, or with
+   `--no-link`, it is the whole program (`buildMirrorLibrary`).
+5. **The segment** (`processReflectionSegment`): the package's own libraries
+   are generated as its segment with a manifest (`buildSegmentLibrary`).
+6. **Write or check.** The output is formatted (`DartFormatter`) when
+   `formatted` is set, then written, or with `--check` compared with the
+   committed file; a difference is reported `STALE`, naming the file.
 
 ## Classes
 
 ### GeneratorImplementation
 
-The core class that performs reflection code generation.
-
 ```dart
-class GeneratorImplementation {
-  /// Package name of the reflection library.
-  final String reflectionPackageName;
-  
-  /// If true, use all capabilities regardless of reflector.
-  final bool useAllCapabilities;
-  
-  /// The library resolver for element analysis.
-  final LibraryResolver resolver;
-  
-  /// Creates a generator implementation.
-  GeneratorImplementation({
-    required this.resolver,
-    this.reflectionPackageName = 'tom_reflection',
-    this.useAllCapabilities = false,
-  });
-  
-  /// Generates reflection code for a library.
-  Future<String> generateForLibrary(LibraryElement library);
-  
-  /// Generates reflection code for a file.
-  Future<String> generateForFile(String filePath);
-}
+GeneratorImplementation({
+  String reflectionPackageName = 'tom_reflection',
+  bool useAllCapabilities = false,
+});
+
+/// A whole program: every class the program's reflectors cover.
+Future<String> buildMirrorLibrary(resolver, inputId, generatedLibraryId,
+    inputLibrary, visibleLibraries, formatted, suppressedWarnings);
+
+/// A seed linked against [links]: only the classes no linked segment holds.
+Future<LinkedSeed> buildLinkedMirrorLibrary(resolver, inputId,
+    generatedLibraryId, inputLibrary, visibleLibraries, links, seedName,
+    formatted, suppressedWarnings);
+
+/// A package's segment: the classes declared in the package.
+Future<GeneratedSegment> buildSegmentLibrary(resolver, packageName,
+    generatedLibraryId, packageLibraries, visibleLibraries,
+    fingerprintInputs, formatted, suppressedWarnings);
 ```
 
-### LibraryResolver
+Each computes the reflected world (`_computeWorld`): the reflector classes
+(subclasses of `Reflection`) and the classes annotated with them, the
+capabilities of each reflector (from its constructor's source, or from a
+constant instance when the reflector's library comes from a summary), and the
+closure of covered classes under the reflector's quantifiers
+(`superclassQuantifyCapability`, `typeAnnotationQuantifyCapability`, ...). The
+emitter then writes one `ReflectorData` per reflector.
 
-Abstract interface for resolving library information.
+### LibraryResolver and StandaloneLibraryResolver
 
-```dart
-abstract class LibraryResolver {
-  /// Gets the FileId for a library element.
-  Future<FileId?> fileIdForElement(LibraryElement library);
-  
-  /// Checks if a library can be imported from a file.
-  Future<bool> isImportable(LibraryElement library, FileId fromFile);
-  
-  /// Gets all libraries in the project.
-  Future<List<LibraryElement>> get libraries;
-  
-  /// Resolves a file path to a library element.
-  Future<LibraryElement?> resolveFile(String filePath);
-  
-  /// Disposes resources.
-  void dispose();
-}
+`LibraryResolver` is the generator's view of the analyzer: `resolveFile`,
+`libraryFor`, `fileIdForElement`, `astNodeFor`, `isImportable` and the visible
+`libraries`. `StandaloneLibraryResolver` implements it for the CLI and keeps
+each resolved library for the run, so a library is resolved once however many
+of its elements are mirrored. `BuildRunnerLibraryResolver` implements it inside
+`build_runner`.
 
-class FileId {
-  final String package;
-  final String path;
-}
-```
+### SegmentLinkSession, SegmentLink, GeneratedSegment
 
-### StandaloneLibraryResolver
+`SegmentLinkSession` serves the entry points of one run: it reads the manifest
+of every package in the program's closure that has one (`SegmentLink`), checks
+it — without analysis (format, generator version, sources hash, runtime version
+of a `path` package) and against the program (each reflector's capabilities, the
+foreign declarations the segment depends on) — regenerates a stale segment of a
+`path` package in place, and leaves out a stale one from the pub cache with a
+warning. `GeneratedSegment` is a segment library with its manifest.
 
-CLI implementation using the Dart analyzer.
+## Output format
 
-```dart
-class StandaloneLibraryResolver implements LibraryResolver {
-  final AnalysisContextCollection _collection;
-  final String _projectRoot;
-  final String _packageName;
-  
-  /// Creates a resolver for the project at [projectRoot].
-  static Future<StandaloneLibraryResolver> create(String projectRoot);
-  
-  @override
-  Future<LibraryElement?> resolveFile(String filePath) async {
-    final context = _collection.contextFor(filePath);
-    final result = await context.currentSession.getResolvedUnit(filePath);
-    if (result is ResolvedUnitResult) {
-      return result.libraryElement;
-    }
-    return null;
-  }
-}
-```
-
-### BuildRunnerLibraryResolver
-
-Integration with build_runner for incremental builds.
-
-```dart
-class BuildRunnerLibraryResolver implements LibraryResolver {
-  final Resolver _resolver;
-  final BuildStep _buildStep;
-  
-  /// Creates a resolver from build_runner context.
-  BuildRunnerLibraryResolver(this._resolver, this._buildStep);
-}
-```
-
-## Generation Process
-
-### 1. Discover Reflectors
-
-Find all classes annotated with `@Reflectable()`:
-
-```dart
-Future<List<ReflectorDomain>> _findReflectors(LibraryElement library) async {
-  final reflectors = <ReflectorDomain>[];
-  
-  for (final unit in library.units) {
-    for (final element in unit.classes) {
-      final annotation = _findReflectableAnnotation(element);
-      if (annotation != null) {
-        reflectors.add(ReflectorDomain(element, annotation));
-      }
-    }
-  }
-  
-  return reflectors;
-}
-```
-
-### 2. Build Reflection World
-
-Collect all types that need reflection:
-
-```dart
-class _ReflectionWorld {
-  /// All classes that need mirrors.
-  final Set<ClassElement> reflectedClasses;
-  
-  /// All libraries containing reflected elements.
-  final Set<LibraryElement> reflectedLibraries;
-  
-  /// Capability requirements per class.
-  final Map<ClassElement, Set<ec.ReflectCapability>> capabilities;
-}
-```
-
-### 3. Generate Mirror Code
-
-Generate `ClassMirrorImpl` for each reflected class:
-
-```dart
-String _generateClassMirror(ClassElement classElement) {
-  final buffer = StringBuffer();
-  
-  buffer.writeln('class _\$${classElement.name}ClassMirror '
-      'extends ClassMirrorBase {');
-  
-  // Generate declarations
-  buffer.writeln('  @override');
-  buffer.writeln('  List<DeclarationMirror> get declarations => [');
-  // ... declarations
-  buffer.writeln('  ];');
-  
-  // Generate instance invoker
-  buffer.writeln('  @override');
-  buffer.writeln('  InstanceMirror invoke(');
-  // ... invocation logic
-  buffer.writeln('  }');
-  
-  buffer.writeln('}');
-  
-  return buffer.toString();
-}
-```
-
-### 4. Generate Type Descriptors
-
-Create type descriptors for generic types:
-
-```dart
-String _generateTypeDescriptor(DartType type) {
-  if (type is InterfaceType && type.typeArguments.isNotEmpty) {
-    return '_GenericType<${type.element.name}, '
-        '[${type.typeArguments.map(_generateTypeDescriptor).join(', ')}]>';
-  }
-  return type.element?.name ?? 'dynamic';
-}
-```
-
-## Capabilities
-
-Reflection capabilities control what metadata is generated:
-
-```dart
-enum ReflectCapability {
-  invokingCapability,       // Method invocation
-  declarationsCapability,   // Class declarations
-  instanceMembersCapability, // Instance field access
-  staticMembersCapability,   // Static members
-  metadataCapability,        // Annotation metadata
-  typeCapability,            // Type information
-  typeRelationsCapability,   // Superclass/interface info
-  reflectedTypeCapability,   // Runtime type access
-  newInstanceCapability,     // Constructor invocation
-}
-```
-
-### Capability Parsing
-
-Capabilities are parsed from reflector annotations:
-
-```dart
-Set<ec.ReflectCapability> _parseCapabilities(DartObject annotation) {
-  final capabilities = <ec.ReflectCapability>{};
-  
-  final capabilityList = annotation.getField('capabilities')?.toListValue();
-  if (capabilityList != null) {
-    for (final cap in capabilityList) {
-      // Parse capability from DartObject
-    }
-  }
-  
-  return capabilities;
-}
-```
-
-## Output Format
-
-Generated files contain:
+**A whole program** (no segments):
 
 ```dart
 // GENERATED CODE - DO NOT MODIFY BY HAND
+import 'dart:core';
+import 'package:my_app/src/model.dart' as prefix1;
+// ...
+final _data = <r.Reflection, r.ReflectorData>{
+  const prefix0.MyReflector(): r.ReflectorData(<m.TypeMirror>[...], ...),
+};
+final _memberSymbolMap = ...;
 
-part of 'original_file.dart';
-
-// Mirror implementations
-class _$MyClassClassMirror extends ClassMirrorBase { ... }
-
-// Library mirror
-class _$LibraryMirror extends LibraryMirrorBase { ... }
-
-// Initializer
-void _initializeReflection() {
-  Reflector.registerLibrary(_$LibraryMirror());
+void initializeReflection() {
+  r.data = _data;
+  r.memberSymbolMap = _memberSymbolMap;
 }
 ```
 
-## Encoding Constants
+Inside a `ReflectorData` mirrors refer to each other by index: the first
+`supportedClassCount` type mirrors are the classes, `types` lists their `Type`s
+and after them the reflected types members name (instantiations such as
+`List<String>`, function types).
 
-The `encoding_constants.dart` file defines constants for compact output:
+**A linked seed** imports each segment it links against and registers its own
+data first, then the segments (`annotatedClasses` lists classes in registration
+order, so discovery that walks it finds the program's own classes first):
 
 ```dart
-class EncodingConstants {
-  static const int classKind = 0;
-  static const int methodKind = 1;
-  static const int getterKind = 2;
-  static const int setterKind = 3;
-  static const int constructorKind = 4;
-  // ...
+import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart'
+    as segment0;
+// ...
+void initializeReflection() {
+  r.data = <r.Reflection, r.ReflectorData>{};
+  r.memberSymbolMap = null;
+  r.registerReflectionData(_data,
+      memberSymbolMap: _memberSymbolMap, segment: 'my_app:bin/main.dart');
+  r.registerReflectionData(segment0.reflectionSegment,
+      memberSymbolMap: segment0.reflectionSegmentMemberSymbols,
+      segment: segment0.reflectionSegmentName);
 }
 ```
 
-## Error Handling
+**A segment** (`lib/src/<package>.reflection_segment.dart`) exports
+`reflectionSegment`, `reflectionSegmentMemberSymbols` and
+`reflectionSegmentName`, and never initializes reflection. A class of another
+segment is named by its `Type` in `ReflectorData.externalTypes`: a type-mirror
+index at or beyond `typeMirrors.length` refers to `externalTypes[i -
+typeMirrors.length]`, resolved across the reflector's registered segments. A
+member's reflected type of such a class is written into `types` as a reflected
+type of its own. A class's member list stops at its first covered superclass in
+another segment; the runtime composes the rest by name. The manifest beside it
+(`.manifest.yaml`) records the fingerprint: format version, generator and
+runtime versions, a hash of the package's sources, the foreign declarations the
+segment depends on (mixins, constants), and per reflector its identity,
+capabilities hash, classes and foreign types.
 
-Generation errors are collected and reported:
+The emitter works on placeholder indices for classes of other segments
+(2^40 and up) and renumbers them once the segment's own type mirrors are
+counted. Import prefixes are renumbered by import URI, so the output does not
+depend on the order the analyzer delivered libraries in.
 
-```dart
-class ReflectionError {
-  final String message;
-  final Element? element;
-  final SourceSpan? span;
-}
-```
+## Error handling
 
-Warning kinds that can be suppressed:
+The generator reports what it cannot render through `package:logging`; the run
+counts them and ends with `N SEVERE diagnostic(s) in M distinct case(s) — the
+generated mirror is incomplete` (`doc/reflection_generator.md` § Diagnostics
+lists the cases). A failure to resolve a target is a hard failure and fails the
+run. Warnings a project can suppress (`WarningKind`): `badSuperclass`,
+`badNamePattern`, `badMetadata`, `badReflectorClass`, `unsupportedType`,
+`unusedReflector`.
 
-| Warning | Description |
-| --------- | ------------- |
-| `badSuperclass` | Unsupported superclass |
-| `badNamePattern` | Invalid member name pattern |
-| `badMetadata` | Unparseable annotation |
-| `badReflectorClass` | Invalid reflector setup |
-| `unsupportedType` | Type that cannot be reflected |
-| `unusedReflector` | Reflector with no targets |
+## Performance
 
-## Performance Considerations
-
-- **Lazy resolution**: Libraries are resolved on-demand
-- **Caching**: Resolved libraries are cached in resolver
-- **Incremental**: build_runner integration supports incremental builds
-- **Parallel**: Multiple files can be processed in parallel
+- **Each library is resolved once per run** (`StandaloneLibraryResolver`); the
+  per-element lookups that used to dominate a run are map reads.
+- **Dependencies come from analyzer summaries**, `path` dependencies included
+  (keyed by content), so only the entry point's own package is analyzed from
+  source.
+- **Segments**: a package's classes are generated once into its segment, and a
+  program's seed holds only what no segment holds, so a seed is a fraction of
+  the whole program and a change in a package regenerates its segment only.
+- **Formatting** follows the output size; with segments it is small per seed.
+- `--timings` prints where a run's time went, per phase and per origin of the
+  mirrored elements (own package, other `path` package, `hosted`, SDK).
 
 ## Testing
 
-Tests live under `tom_reflection_generator/test/` (for example,
-`file_id_test.dart` validates `FileId` behavior):
+The generator's suite (`test/`) covers, among others:
 
-| Test Group | Coverage |
-| ------------ | ---------- |
-| `StandaloneResolver` | File resolution, library listing |
-| `Capability parsing` | All capability types |
-| `Code generation` | Mirror output, type descriptors |
-| `Error handling` | Invalid annotations, missing types |
+| Test | What |
+| ---- | ---- |
+| `reflection_generation_test.dart`, `reflection_check_test.dart` | generation and `--check` of entry points |
+| `segment_generation_test.dart` | a segment: its classes, foreign types, manifest, determinism, `--check`; registered segments answer as the whole program does |
+| `link_step_test.dart` | linking over a chain and a diamond of fixture packages: stale `path` and hosted segments, whole-program reflectors, `--check` |
+| `segment_only_test.dart` | `--segment-only` through the command line |
+| `path_dependency_edit_test.dart`, `summary_reflector_test.dart` | summaries of `path` dependencies; a reflector read from a summary |
+| `resolution_memo_test.dart`, `generation_timings_test.dart` | one resolution per library; `--timings` |
+| `prefix_renumber_test.dart`, `version_stamp_test.dart`, `file_id_test.dart`, ... | the smaller pieces |
+
+`tom_reflection_test` holds the end-to-end fixture suite against the runtime.
 
 ## See Also
 
 - [Reflection Generator Usage](reflection_generator.md)
-- Compare Mirrors Utility (archived with the old build tools: `_ai/quests/tom_deploy/archived_tom_build_stack/docs/userguides/compare_mirrors.md`)
+- [CLI reference](reflectiongenerator_user_reference.md)
+- [Analyzer summary caching](analyzer_summary_integration.md)
 - [Tom Reflection Package](../../tom_reflection/README.md)

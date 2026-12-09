@@ -33,6 +33,17 @@ the generated `initializeReflection()` once and reflects at runtime.
                              (builder  OR  reflectiongenerator CLI)
 ```
 
+A package can also carry its own **reflection segment** (`reflection_segment:
+true`): the mirror data of the classes it declares, in
+`lib/src/<package>.reflection_segment.dart` with a manifest holding its
+fingerprint, generated once and committed (and published) with the package. A
+program's `*.reflection.dart` is then **linked** against the segments of the
+packages it reaches: it holds only the classes no segment holds, and its
+`initializeReflection()` registers its own data and then each segment
+(`tom_reflection` 1.1.0 and later). A change in a package moves that package's
+segment, not every program's file. Without any segment the output is the
+whole program, as before.
+
 Both surfaces share the same analyzer infrastructure
 (`StandaloneLibraryResolver`, `FileId`) and the same generation core, so the
 builder and the CLI produce byte-identical output for the same input. The package
@@ -48,7 +59,7 @@ only on `tom_reflection`.
 ```yaml
 dev_dependencies:
   build_runner: ^2.4.0
-  tom_reflection_generator: ^1.1.1
+  tom_reflection_generator: ^1.13.3
 ```
 
 Or:
@@ -57,7 +68,7 @@ Or:
 dart pub add --dev build_runner tom_reflection_generator
 ```
 
-**SDK:** Dart `^3.10.4`. Pulls in `analyzer ^8`, `build ^4`,
+**SDK:** Dart `^3.10.4`. Pulls in `analyzer ^14`, `build` 4–5, `dart_style`, `crypto`,
 [`tom_analyzer_shared`](https://pub.dev/packages/tom_analyzer_shared) (summary
 cache), `tom_build_base` (v2 tool framework) and `tom_reflection`.
 
@@ -70,10 +81,25 @@ cache), `tom_build_base` (v2 tool framework) and `tom_reflection`.
 | Buildkit-nested CLI | `buildkit :reflectiongenerator` | Workspace-wide generation across many projects. |
 | Programmatic API | `package:tom_reflection_generator/tom_reflection_generator.dart` | Embedding the pipeline in your own tool. |
 
-Other features: analyzer **summary caching** for dependencies (faster repeat
-runs), capability-gated output, configurable output extension, and a
-`--useAllCapabilities` escape hatch that ignores the declared capabilities and
-emits full metadata.
+Other features:
+
+- **Reflection segments and linking**: per-package segments with a manifest
+  (fingerprint: the package's sources, the foreign declarations it depends on,
+  the reflector's capabilities, the generator and runtime versions); seeds
+  linked against every current segment they reach; a stale segment of a `path`
+  package is regenerated in place, a stale one from the pub cache is left out
+  with a warning. `--no-link` generates the whole program; `--segment-only`
+  processes only the package's segment (`--check --segment-only` is the check
+  before publishing).
+- **`--check`**: compares committed output (seeds, segments, manifests) with
+  what the generator emits now, naming each stale file.
+- Analyzer **summary caching** for dependencies, `path` dependencies keyed by
+  the content of their sources.
+- **`--timings`**: where a run's time went, per phase and per origin of the
+  mirrored elements.
+- Capability-gated output, a configurable output extension, and a
+  `--useAllCapabilities` escape hatch that ignores the declared capabilities
+  and emits full metadata.
 
 ## Quick start
 
@@ -257,8 +283,9 @@ package:tom_reflection_generator/
 ├── reflection_generator_v2.dart  tom_build_base v2 tool surface:
 │   ├── reflectionGeneratorTool (ToolDefinition, single-command)
 │   └── ReflectionGeneratorExecutor (CommandExecutor)
-├── src/generation/             shared generation core (capability gating)
-└── src/reflection_generator/   analyzer infra: StandaloneLibraryResolver, FileId
+├── src/generation/             shared generation core: targets, segments, the link session
+└── src/reflection_generator/   analyzer infra (StandaloneLibraryResolver, FileId), mirror
+                                emission, segments (segment.dart) and linking (link.dart)
 
 bin/tom_reflection_generator.dart  → ToolRunner(reflectionGeneratorTool)  → `reflectiongenerator`
 ```
@@ -278,7 +305,8 @@ traversal invocation to `execute` per project.
 | `ReflectionGeneratorExecutor` | `CommandExecutor` that runs the generation per target / nested invocation. |
 | `StandaloneLibraryResolver` | Analyzer-backed resolver that loads libraries outside a build_runner context. |
 | `FileId` | Package-relative file identity (`changeExtension`, etc.). |
-| `GeneratorImplementation` | The generation core (`buildMirrorLibrary`). |
+| `GeneratorImplementation` | The generation core: `buildMirrorLibrary` (a whole program), `buildLinkedMirrorLibrary` (a seed linked against segments) and the segment emission. |
+| `SegmentLink` / `SegmentLinkSession` | A segment's manifest as the link step reads it; finding, checking and regenerating the segments a seed reaches. |
 
 ## Ecosystem
 
@@ -309,13 +337,16 @@ own generator emitting `*.r.dart` — see the repo [`README`](../README.md).
 
 ## Status
 
-- **Version:** 1.1.1 (published to pub.dev).
-- **SDK:** Dart `^3.10.4`; `analyzer ^8`.
+- **Version:** 1.13.3 (published to pub.dev).
+- **SDK:** Dart `^3.10.4`; `analyzer ^14`.
 - **Surfaces:** `build_runner` builder + `reflectiongenerator` CLI (standalone
   and `buildkit :reflectiongenerator`).
 - **Verification:** output validated against the
   [`tom_reflection_test`](../tom_reflection_test/README.md) fixture suite, where
-  CLI output matches the `build_runner`-generated reference.
+  CLI output matches the `build_runner`-generated reference; segments and
+  linking by the generator's own suite (a chain and a diamond of fixture
+  packages answering as the whole program does). In use across tom_core: eight
+  packages with segments, 45 linked seeds.
 
 ## License
 

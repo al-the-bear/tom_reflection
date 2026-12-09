@@ -49,7 +49,7 @@ use.
 
 ```yaml
 dependencies:
-  tom_reflection: ^1.0.2
+  tom_reflection: ^1.2.0
 
 dev_dependencies:
   build_runner: ^2.4.0
@@ -411,12 +411,13 @@ see the repo [`README`](../README.md) for when to use which.
 
 ## Status
 
-- **Version:** 1.0.2 (published to pub.dev).
+- **Version:** 1.2.0 (published to pub.dev).
 - **SDK:** Dart `^3.9.0`.
-- **Tests:** exercised end-to-end by **72 fixture suites** in
-  [`tom_reflection_test`](../tom_reflection_test/README.md) (basic invocation,
-  capabilities, declarations, `newInstance`, static members, metadata, type
-  relations, `reflectType`, enums, generic mixins, and more).
+- **Tests:** the registry in `test/registry_test.dart`, and end-to-end by **73
+  fixture suites** in [`tom_reflection_test`](../tom_reflection_test/README.md)
+  (basic invocation, capabilities, declarations, `newInstance`, static members,
+  metadata, type relations, `reflectType`, enums, generic mixins, several
+  segments in one program, and more).
 
 ## License
 
