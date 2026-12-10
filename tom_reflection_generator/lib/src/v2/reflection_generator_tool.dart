@@ -114,7 +114,8 @@ const reflectionGeneratorOptions = <OptionDefinition>[
 final reflectionGeneratorTool = ToolDefinition(
   name: 'reflectiongenerator',
   description:
-      'Runtime-mirror reflection code generator — emits *.reflection.dart',
+      'Runtime-mirror reflection code generator — emits *.reflection.dart '
+      '(build_runner is not used)',
   version: ReflectionGenVersionInfo.version,
   versionString:
       'Tom Reflection Generator ${ReflectionGenVersionInfo.versionLong}',

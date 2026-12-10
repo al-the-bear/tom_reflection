@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.2
+
+### Documentation
+
+- The tool's description (`reflectiongenerator --help`, and the
+  `:reflectiongenerator` entry of `buildkit --help`) says that build_runner
+  is not used: buildkit runs the generator as `:reflectiongenerator`.
+
 ## 1.14.1
 
 ### Fixed — `--check` with `--force` judges the code (build_tom reflbin2)
