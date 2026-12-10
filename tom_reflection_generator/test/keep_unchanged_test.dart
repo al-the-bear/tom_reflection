@@ -7,7 +7,7 @@
 /// A generator release is simulated by writing an old `generatorVersion`
 /// into a segment's manifest.
 ///
-/// Test IDs: RGKEEP-1..6.
+/// Test IDs: RGKEEP-1..7.
 library;
 
 import 'dart:io';
@@ -208,6 +208,35 @@ void main() {
         0,
       );
       expect(modified(seed).isAfter(DateTime(2021)), isTrue);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('RGKEEP-7: --check with --force (buildkit forwards it to run the step '
+        'anyway) judges the code, not the version stamp: a segment of another '
+        'version with the same code is green, its own and a linked one, and '
+        'nothing is written [2026-12-10]', () async {
+      final bottom = p.join(dir.path, 'link_bottom');
+      final app = p.join(dir.path, 'link_app');
+      expect((await generateSeed(app, 'main.dart')).failedCount, 0);
+      ageSegment(dir.path, 'link_bottom');
+      ageSegment(dir.path, 'link_left');
+
+      final own = await segmentRun(bottom, checkOnly: true, force: true);
+      expect(own.staleFiles, isEmpty);
+      expect(own.failedCount, 0);
+
+      final linked = await generateSeed(
+        app,
+        'main.dart',
+        checkOnly: true,
+        force: true,
+      );
+      expect(linked.staleFiles, isEmpty);
+      expect(linked.failedCount, 0);
+
+      for (final package in ['link_bottom', 'link_left']) {
+        expect(versionIn(manifestFile(dir.path, package)), oldVersion);
+        expect(modified(segmentFile(dir.path, package)), DateTime(2020));
+      }
     }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }

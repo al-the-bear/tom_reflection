@@ -257,7 +257,9 @@ A run that has nothing to change writes nothing:
   into the seed, as for any stale published segment.
 
 `--force` (also `buildkit --force :reflectiongenerator`) rewrites every
-output and stamps this generator's version into the manifests.
+output and stamps this generator's version into the manifests. With `--check`
+it changes nothing: a check judges the code, so a segment of another
+generator version with the same code passes, forced or not.
 
 ### Publishing a package with a segment
 

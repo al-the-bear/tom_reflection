@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.14.1
+
+### Fixed — `--check` with `--force` judges the code (build_tom reflbin2)
+
+- `--check --force` reported a segment of another generator version as stale
+  when its code was the same, because `--force` made the version stamp count.
+  buildkit forwards `--force` (`buildkit --force :reflectiongenerator --check`
+  runs the step although its inputs are unchanged), so the check failed. A
+  check now ignores `--force`: the segment is current there when its code is
+  the same, its own and one a seed links against.
+
 ## 1.14.0
 
 ### Changed — a run that has nothing to change writes nothing (build_tom reflbin1)
