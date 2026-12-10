@@ -54,7 +54,9 @@ void main() {
         0,
         reason: 'the excluded target was not resolvable',
       );
-      expect(result.processedCount, 1);
+      // Written, or already current from an earlier run of the same
+      // output (an unchanged output is not rewritten).
+      expect(result.processedCount + result.upToDateCount, 1);
       expect(File(generated).readAsStringSync(), contains('Excluded'));
       // A cold summary cache analyzes every dependency first.
     }, timeout: const Timeout(Duration(minutes: 5)));

@@ -88,7 +88,9 @@ void main() => print(Alpha());
       options: ReflectionGenerationOptions(noCache: noCache),
     );
     expect(result.failedCount, 0);
-    expect(result.processedCount, 1);
+    // Written, or already current from an earlier run of the same
+    // output (an unchanged output is not rewritten).
+    expect(result.processedCount + result.upToDateCount, 1);
     return File(p.join(app, 'bin', 'main.reflection.dart')).readAsStringSync();
   }
 

@@ -153,6 +153,7 @@ ReflectionGenerationOptions _parseOptions(
     showCacheStatus: args.contains('--show-cache-status'),
     cacheOnlyPackages: _parseCacheOnlyPackages(args),
     checkOnly: args.contains('--check'),
+    force: args.contains('--force') || args.contains('-f'),
   );
 }
 
@@ -313,6 +314,7 @@ Future<void> _runBuildMode(List<String> args) async {
       showCacheStatus: options.showCacheStatus,
       cacheOnlyPackages: options.cacheOnlyPackages,
       checkOnly: options.checkOnly,
+      force: options.force,
     ),
   );
 
@@ -418,6 +420,10 @@ Options:
   --useAllCapabilities
                       Use all capabilities for full reflection instead of
                       capabilities specified in reflector class
+  --force, -f         Rewrite every output, also one whose code is
+                      unchanged (by default an unchanged file, and a segment
+                      whose code another generator version wrote the same,
+                      is left as it is)
   --check             Verify committed *.reflection.dart files instead of
                       writing them. Generates as usual, then compares; exits
                       non-zero and names any file that differs or is missing,

@@ -59,6 +59,7 @@ dart run tom_reflection_generator build --config custom.yaml
 | `--verbose`, `-v` | Enable verbose output |
 | `--useAllCapabilities` | Use all capabilities instead of reflector-specified |
 | `--check` | Verify committed output instead of writing it (see [Check Mode](#check-mode)) |
+| `--force`, `-f` | Rewrite every output, also one whose code is unchanged (see [Unchanged output](#unchanged-output)) |
 | `--timings` | After the run, print where its time went (see [Timing Breakdown](#timing-breakdown)) |
 | `--segment-only` | Process only the package's reflection segment, not its configured targets (see [Publishing a package with a segment](#publishing-a-package-with-a-segment)) |
 | `--no-link` | Generate the whole program into a seed, without linking it against segments (see [Linking a program](#linking-a-program)) |
@@ -221,7 +222,7 @@ classes extending it. Registering the missing segment later is enough.
 | --- | --------------- |
 | `formatVersion` | The manifest format (1). Raised only when an old reader could misread a new manifest. |
 | `package`, `segment` | The package and the segment library's path. |
-| `generatorVersion`, `runtimeVersion` | This generator's version and the `tom_reflection` version the package resolves. |
+| `generatorVersion`, `runtimeVersion` | The version of the generator that last changed the segment's code (see [Unchanged output](#unchanged-output)) and the `tom_reflection` version the package resolves. |
 | `sourcesHash` | SHA-256 of the package's contributing sources: every `.dart` file under `lib/` except generated reflection files, with its path. |
 | `foreignDeclarations`, `foreignDeclarationsHash` | The declarations of other packages the segment's code depends on (the mixins its classes apply, the constants and constructors its default values and metadata name), each with a hash of what the segment relies on (a mixin's member signatures, a constant's value); and one hash over them. A changed foreign constant changes the manifest though the package's own sources did not. |
 | `reflectors` | Per reflector: its identity (declaring library URI + class name), its capabilities and their hash, the classes the segment covers (library URI + name), and the foreign `Type`s it refers to. |
@@ -235,6 +236,28 @@ time, so two runs write the same bytes, wherever the package is checked out.
 `--check` compares the segment and its manifest with what the generator emits
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
+
+### Unchanged output
+
+A run that has nothing to change writes nothing:
+
+- A seed or segment whose bytes are what the generator emits is not written,
+  so its modification time stays too.
+- A segment whose manifest names another generator version, and whose
+  fingerprint is otherwise current, is regenerated in memory and compared.
+  When the library is the same and the manifest differs at most in
+  `generatorVersion`, both files stay as they are, and the segment is current
+  for generation, for `--check` and for every seed linking against it.
+  `generatorVersion` then names the generator that last changed the code. A
+  comparison that found the segment the same is recorded in the project's
+  `.dart_tool/tom_reflection_generator/segment_verifications.json`, so the
+  next run does not compare it again.
+- A segment from the pub cache made by another generator version is linked
+  when this generator emits the same code for it; otherwise its classes go
+  into the seed, as for any stale published segment.
+
+`--force` (also `buildkit --force :reflectiongenerator`) rewrites every
+output and stamps this generator's version into the manifests.
 
 ### Publishing a package with a segment
 

@@ -11,7 +11,7 @@
 /// summary-cache → resolver → collect → process pipeline.
 library;
 
-import 'dart:convert' show jsonDecode, utf8;
+import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:io';
 
 import 'package:analyzer/dart/element/element.dart';
@@ -47,6 +47,7 @@ class ReflectionGenerationOptions {
     this.pubCachePath,
     this.segment = false,
     this.link = true,
+    this.force = false,
     this.hostedPackagesForTesting = const {},
   });
 
@@ -126,6 +127,12 @@ class ReflectionGenerationOptions {
   /// generates the whole program, as without segments.
   final bool link;
 
+  /// Rewrite every output, also one whose code is unchanged, and stamp a
+  /// segment's manifest with this generator's version (the CLI `--force`,
+  /// tom_build_base's global, forwarded by buildkit). Without it a run that
+  /// has nothing to change writes nothing.
+  final bool force;
+
   /// Packages to treat as if they came from the pub cache: a stale segment
   /// of one is left out rather than regenerated. For tests; real hosted
   /// packages are recognised from the lock.
@@ -182,6 +189,9 @@ enum ReflectionFileOutcome {
 /// should have a generated counterpart and does not is drift, and the remedy is
 /// the same: run the generator.
 ///
+/// Generating, an output whose bytes are already what would be written is not
+/// written ([ReflectionFileOutcome.upToDate]); [force] writes it anyway.
+///
 /// With [dryRun] (and not [checkOnly]) the comparison is made the same way but
 /// reported as a preview: `Would create` / `Would update` and
 /// [ReflectionFileOutcome.wouldWrite], or [ReflectionFileOutcome.upToDate].
@@ -190,6 +200,7 @@ ReflectionFileOutcome applyGeneratedOutput({
   required String generatedSource,
   required bool checkOnly,
   bool dryRun = false,
+  bool force = false,
 }) {
   final output = File(outputPath);
 
@@ -206,6 +217,13 @@ ReflectionFileOutcome applyGeneratedOutput({
   }
 
   if (!checkOnly) {
+    // Nothing to change, nothing written: the file keeps its bytes and its
+    // modification time, unless the run is forced.
+    if (!force &&
+        output.existsSync() &&
+        output.readAsStringSync() == generatedSource) {
+      return ReflectionFileOutcome.upToDate;
+    }
     output.writeAsStringSync(generatedSource);
     print('  Generated: $outputPath');
     return ReflectionFileOutcome.generated;
@@ -500,6 +518,7 @@ Future<ReflectionGenerationResult> _generateReflection(
         useAllCapabilities: options.useAllCapabilities,
         checkOnly: options.checkOnly,
         dryRun: dryRun,
+        force: options.force,
         linkSession: linkSession,
       );
       switch (outcome) {
@@ -547,6 +566,7 @@ Future<ReflectionGenerationResult> _generateReflection(
         reflectionPackageName: options.packageName,
         checkOnly: options.checkOnly,
         dryRun: dryRun,
+        force: options.force,
       );
       switch (segment.outcome) {
         case ReflectionFileOutcome.generated:
@@ -599,9 +619,8 @@ Future<ReflectionGenerationResult> _generateReflection(
       // The remedy is one command, and naming it here saves the reader working
       // out that a *check* failure is repaired by an ordinary *generate* run.
       stderr.writeln(
-        'Regenerate with the project\'s reflection_generation.sh '
-        '(or `dart run tom_reflection_generator` with no arguments) and '
-        'commit the result.',
+        'Regenerate with `buildkit :reflectiongenerator` in the project (or '
+        '`reflectiongenerator` there) and commit the result.',
       );
     } else if (failedCount == 0) {
       // The severe count rides on the success line rather than replacing it:
@@ -622,7 +641,8 @@ Future<ReflectionGenerationResult> _generateReflection(
                   '${wouldWriteFiles.length}, $upToDateCount unchanged, '
                   '$skippedCount skipped$incomplete. Nothing was written.'
             : 'Reflection generation succeeded after $elapsed — '
-                  '$processedCount generated, $skippedCount skipped$incomplete.',
+                  '$processedCount generated, $upToDateCount unchanged, '
+                  '$skippedCount skipped$incomplete.',
       );
     }
 
@@ -781,6 +801,7 @@ Future<ReflectionFileOutcome> processReflectionFile(
   bool useAllCapabilities = false,
   bool checkOnly = false,
   bool dryRun = false,
+  bool force = false,
   SegmentLinkSession? linkSession,
 }) async {
   if (verbose) {
@@ -882,6 +903,7 @@ Future<ReflectionFileOutcome> processReflectionFile(
         generatedSource: generatedSource,
         checkOnly: checkOnly,
         dryRun: dryRun,
+        force: force,
       ),
     );
   } catch (e, st) {
@@ -1096,7 +1118,23 @@ class SegmentLinkSession {
     final manifestFile = File(segmentManifestPath(root, package));
     if (!manifestFile.existsSync()) return null;
     final hosted = _isHosted(package);
-    final reason = _staleReason(root, package, manifestFile.readAsStringSync());
+    final manifestYaml = manifestFile.readAsStringSync();
+    var reason = _staleReason(root, package, manifestYaml);
+    // Fingerprint current, another generator version: the segment is current
+    // when this generator emits the same code for it (compared in memory);
+    // forced, a path segment is regenerated and stamped with this version.
+    final other = reason == null ? _otherGeneratorVersion(manifestYaml) : null;
+    if (other != null) {
+      final versions =
+          'generated by $other, this is ${ReflectionGenVersionInfo.version}';
+      if (options.force && !hosted) {
+        reason = versions;
+      } else if (!await _sameCode(root, package, manifestYaml)) {
+        reason = '$versions, and its code differs';
+      } else if (options.verbose) {
+        print('  The reflection segment of $package: $versions, same code.');
+      }
+    }
     if (reason == null) return _read(package, root, hosted);
     if (hosted) {
       stderr.writeln(
@@ -1161,10 +1199,6 @@ class SegmentLinkSession {
     if (!File(segmentLibraryPath(root, package)).existsSync()) {
       return 'the segment library is missing';
     }
-    if (manifest['generatorVersion'] != ReflectionGenVersionInfo.version) {
-      return 'generated by ${manifest['generatorVersion']}, this is '
-          '${ReflectionGenVersionInfo.version}';
-    }
     if (manifest['sourcesHash'] !=
         segmentSourcesHash(root, segmentSourceFiles(root))) {
       return 'its sources changed';
@@ -1179,9 +1213,100 @@ class SegmentLinkSession {
     return null;
   }
 
-  /// Regenerates the segment of the path package at [root] in place.
-  Future<void> _regenerate(String root, String package, String reason) async {
-    print('  Regenerating the reflection segment of $package ($reason)...');
+  /// The generator version the manifest names when it is not this one.
+  String? _otherGeneratorVersion(String manifestYaml) {
+    final Object? manifest;
+    try {
+      manifest = loadYaml(manifestYaml);
+    } on Object {
+      return null;
+    }
+    if (manifest is! YamlMap) return null;
+    final version = '${manifest['generatorVersion']}';
+    return version == ReflectionGenVersionInfo.version ? null : version;
+  }
+
+  /// Whether this generator emits, for the segment of [package] at [root],
+  /// the library there and a manifest that differs at most in its
+  /// `generatorVersion`: regenerated in memory (nothing is written), once per
+  /// segment content and generator version on this machine (recorded in
+  /// [_verificationsFile]). A segment that cannot be regenerated here (a
+  /// package of the pub cache this machine cannot resolve) is not the same.
+  Future<bool> _sameCode(
+    String root,
+    String package,
+    String manifestYaml,
+  ) async {
+    final libraryFile = File(segmentLibraryPath(root, package));
+    if (!libraryFile.existsSync()) return false;
+    final key = sha256
+        .convert(
+          utf8.encode(
+            '${ReflectionGenVersionInfo.version}\u0000$manifestYaml\u0000'
+            '${libraryFile.readAsStringSync()}',
+          ),
+        )
+        .toString();
+    final verified = _readVerifications();
+    if (verified.contains(key)) return true;
+    final ReflectionSegmentOutcome outcome;
+    try {
+      outcome = await _withResolver(
+        root,
+        (resolver) => processReflectionSegment(
+          root,
+          resolver,
+          verbose: options.verbose,
+          reflectionPackageName: options.packageName,
+          checkOnly: true,
+        ),
+      );
+    } on Object catch (e) {
+      if (options.verbose) {
+        stderr.writeln('  The segment of $package cannot be compared: $e');
+      }
+      return false;
+    }
+    if (outcome.outcome != ReflectionFileOutcome.upToDate) return false;
+    _writeVerifications({...verified, key});
+    return true;
+  }
+
+  /// Where the segments found the same for this generator are recorded: the
+  /// project's `.dart_tool/` (machine-local, never committed).
+  String get _verificationsFile => p.join(
+    projectRoot,
+    '.dart_tool',
+    'tom_reflection_generator',
+    'segment_verifications.json',
+  );
+
+  Set<String> _readVerifications() {
+    final file = File(_verificationsFile);
+    if (!file.existsSync()) return <String>{};
+    try {
+      final decoded = jsonDecode(file.readAsStringSync());
+      return decoded is List ? {for (final e in decoded) '$e'} : <String>{};
+    } on Object {
+      return <String>{};
+    }
+  }
+
+  void _writeVerifications(Set<String> keys) {
+    try {
+      File(_verificationsFile)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode(keys.toList()..sort()));
+    } on FileSystemException {
+      // A record that cannot be written only costs the next run a comparison.
+    }
+  }
+
+  /// Runs [body] with a resolver for the package at [root].
+  Future<T> _withResolver<T>(
+    String root,
+    Future<T> Function(LibraryResolver resolver) body,
+  ) async {
     List<String>? summaryPaths;
     String? sdkSummaryPath;
     if (!options.noCache) {
@@ -1200,17 +1325,27 @@ class SegmentLinkSession {
       targetFiles: segmentSourceFiles(root),
     );
     try {
-      final outcome = await processReflectionSegment(
+      return await body(resolver);
+    } finally {
+      resolver.dispose();
+    }
+  }
+
+  /// Regenerates the segment of the path package at [root] in place.
+  Future<void> _regenerate(String root, String package, String reason) async {
+    print('  Regenerating the reflection segment of $package ($reason)...');
+    final outcome = await _withResolver(
+      root,
+      (resolver) => processReflectionSegment(
         root,
         resolver,
         verbose: options.verbose,
         reflectionPackageName: options.packageName,
-      );
-      if (outcome.outcome == ReflectionFileOutcome.failed) {
-        throw StateError('the reflection segment of $package failed');
-      }
-    } finally {
-      resolver.dispose();
+        force: options.force,
+      ),
+    );
+    if (outcome.outcome == ReflectionFileOutcome.failed) {
+      throw StateError('the reflection segment of $package failed');
     }
   }
 
@@ -1332,6 +1467,7 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
   String reflectionPackageName = 'tom_reflection',
   bool checkOnly = false,
   bool dryRun = false,
+  bool force = false,
 }) async {
   final packageName = _getPackageName(projectRoot);
   try {
@@ -1375,9 +1511,20 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
       if (verbose) print('  Skipped segment: no reflection in $packageName');
       return const ReflectionSegmentOutcome(ReflectionFileOutcome.skipped);
     }
+    final libraryPath = segmentLibraryPath(projectRoot, packageName);
+    final manifestPath = segmentManifestPath(projectRoot, packageName);
+    // The same code from another generator version: the library is byte for
+    // byte what this generator emits and the manifest differs at most in
+    // `generatorVersion`. Both files stay as they are, the old version
+    // included (it names the generator that last changed the code).
+    if (!force &&
+        _sameFile(libraryPath, generated.library) &&
+        _sameManifest(manifestPath, generated.manifest)) {
+      return const ReflectionSegmentOutcome(ReflectionFileOutcome.upToDate);
+    }
     final outputs = {
-      segmentLibraryPath(projectRoot, packageName): generated.library,
-      segmentManifestPath(projectRoot, packageName): generated.manifest,
+      libraryPath: generated.library,
+      manifestPath: generated.manifest,
     };
     if (!checkOnly && !dryRun) {
       Directory(p.join(projectRoot, 'lib', 'src')).createSync(recursive: true);
@@ -1389,6 +1536,7 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
           generatedSource: entry.value,
           checkOnly: checkOnly,
           dryRun: dryRun,
+          force: force,
         ),
     };
     List<String> pathsWith(ReflectionFileOutcome outcome) => [
@@ -1416,6 +1564,31 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
     return const ReflectionSegmentOutcome(ReflectionFileOutcome.failed);
   }
 }
+
+/// Whether the file at [path] holds exactly [content].
+bool _sameFile(String path, String content) {
+  final file = File(path);
+  return file.existsSync() && file.readAsStringSync() == content;
+}
+
+/// Whether the manifest at [path] says what [content] says but for the
+/// `generatorVersion` line ([withoutGeneratorVersion]).
+bool _sameManifest(String path, String content) {
+  final file = File(path);
+  return file.existsSync() &&
+      withoutGeneratorVersion(file.readAsStringSync()) ==
+          withoutGeneratorVersion(content);
+}
+
+final RegExp _generatorVersionLine = RegExp(
+  r'^generatorVersion:.*$\n?',
+  multiLine: true,
+);
+
+/// A segment manifest without its `generatorVersion` line: what two
+/// generator versions that emit the same code agree on.
+String withoutGeneratorVersion(String manifest) =>
+    manifest.replaceAll(_generatorVersionLine, '');
 
 /// The version of [package] the lock at [projectRoot] resolves, or null.
 String? _lockedVersion(String projectRoot, String package) {

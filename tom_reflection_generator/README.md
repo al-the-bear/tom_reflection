@@ -93,6 +93,13 @@ Other features:
   before publishing).
 - **`--check`**: compares committed output (seeds, segments, manifests) with
   what the generator emits now, naming each stale file.
+- **Nothing changed, nothing written**: an output whose code is unchanged is
+  left as it is (its bytes and modification time), and a segment written by
+  another generator version is current when this one emits the same code
+  (compared in memory, the result recorded under `.dart_tool/`): its files,
+  the old `generatorVersion` included, stay. A generator release that emits
+  the same code changes no committed file. `--force` rewrites every output
+  and stamps this generator's version.
 - Analyzer **summary caching** for dependencies, `path` dependencies keyed by
   the content of their sources.
 - **`--timings`**: where a run's time went, per phase and per origin of the
@@ -193,6 +200,7 @@ Tool-specific options (framework options like `--verbose`/`-v`, `--help`/`-h`,
 | `--config`, `-c` | `build.yaml` path for the build-mode fallback (default `build.yaml`). |
 | `--useAllCapabilities` | Emit full metadata regardless of declared capabilities. |
 | `--check` | Verify committed output instead of writing it; fail on drift. |
+| `--force`, `-f` | Rewrite every output, also one whose code is unchanged, and stamp this generator's version into the segment manifests. |
 | `--timings` | After the run, print where its time went: per phase, per origin of the mirrored elements, and the library lookups. The output is unchanged. |
 | `--segment-only` | Process only the package's reflection segment, not its configured targets; `--check --segment-only` is the check before publishing (see `doc/reflection_generator.md` § Publishing a package with a segment). |
 | `--no-link` | Generate the whole program into a seed instead of linking it against the reflection segments of the packages it reaches (see `doc/reflection_generator.md` § Reflection Segments). |

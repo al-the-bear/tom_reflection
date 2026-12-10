@@ -108,6 +108,9 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
           timings: _flag(args, 'timings'),
           segment: resolved.segment,
           link: !_flag(args, 'no-link'),
+          // tom_build_base's global --force (buildkit forwards it): rewrite
+          // every output, also an unchanged one.
+          force: args.force,
         ),
       );
 

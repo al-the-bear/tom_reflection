@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.14.0
+
+### Changed — a run that has nothing to change writes nothing (build_tom reflbin1)
+
+- **An unchanged output is not written.** A seed or segment whose bytes are
+  what the generator emits keeps its file and its modification time; the run
+  reports it as unchanged (`N generated, M unchanged, ...`).
+- **A generator version alone is no longer stale.** A segment whose manifest
+  names another `generatorVersion`, its fingerprint otherwise current, is
+  regenerated in memory and compared. When the library is the same and the
+  manifest differs at most in `generatorVersion`, both files stay as they
+  are, and the segment is current for generation, `--check` and every seed
+  linking against it. Before, every generator release made every segment
+  stale: each manifest was rewritten and every `--check` failed until the
+  packages were regenerated. `generatorVersion` now names the generator that
+  last changed the code. A comparison that found a segment the same is
+  recorded in the project's
+  `.dart_tool/tom_reflection_generator/segment_verifications.json`.
+- **Segments from the pub cache** made by another generator version are linked
+  when this generator emits the same code for them; otherwise their classes go
+  into the seed, as before.
+- **`--force`** (`-f`, also `buildkit --force :reflectiongenerator`) rewrites
+  every output and stamps this generator's version into the manifests.
+- A failed `--check` names `buildkit :reflectiongenerator` as the remedy.
+
 ## 1.13.3
 
 ### Changed — a linked seed registers its own data first
