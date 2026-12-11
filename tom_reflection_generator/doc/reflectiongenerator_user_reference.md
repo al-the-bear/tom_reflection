@@ -10,9 +10,9 @@ The Reflection Generator creates `.reflection.dart` files for Dart files using `
 
 **Key Features:**
 
-- Standalone CLI and build_runner integration
+- The `reflectiongenerator` command line, standalone or as `buildkit :reflectiongenerator`
 - Glob pattern support for batch processing
-- Configurable via build.yaml
+- Configurable in the package's `buildkit.yaml`
 - Works with annotations on classes, methods, and properties
 
 ---
@@ -20,53 +20,68 @@ The Reflection Generator creates `.reflection.dart` files for Dart files using `
 ## 2. Command Line Usage
 
 ```bash
-dart run tom_reflection_generator [command] [options] <targets...>
+reflectiongenerator [options] [targets...]
 ```
 
-### Commands
+In a Tom workspace `reflectiongenerator` is the shared binary of the binaries
+layer `tom_binaries` (`$TOM_BINARY_PATH/<platform>/reflectiongenerator`), and
+the generator is run through buildkit:
 
-| Command | Description |
-| --------- | ------------- |
-| `generate` | Process specific files/patterns (default) |
-| `build` | Use build.yaml configuration |
+```bash
+# In the package
+buildkit :reflectiongenerator
+
+# Over a tree of packages
+buildkit -s <path> -r :reflectiongenerator
+```
+
+The workspace pipelines `build`, `buildupdate` and `setup` run
+`:reflectiongenerator`. Outside a Tom workspace, add `tom_reflection_generator`
+as a dev dependency and run `dart run tom_reflection_generator`, which takes the
+same arguments.
 
 ### Options
 
 | Option | Short | Description |
 | -------- | ------- | ------------- |
 | `--all` | — | Process directories recursively |
-| `--package` | `-p` | Reflection package name (default: `tom_reflection`) |
+| `--package` | — | Reflection package name (default: `tom_reflection`) |
 | `--extension` | `-e` | Output file extension (default: `.reflection.dart`) |
-| `--config` | `-c` | Config file path for build mode (default: `build.yaml`) |
+| `--config` | `-c` | `build.yaml` path for the fallback configuration (default: `build.yaml`) |
 | `--useAllCapabilities` | — | Use all capabilities (full reflection) |
-| `--check` | — | Verify committed output instead of writing it; fail on drift |
+| `--check` | — | Verify committed output instead of writing it; fail on drift, naming the stale file |
+| `--force` | `-f` | Rewrite every output, also an unchanged one, and stamp this generator's version (§ 8.6) |
 | `--timings` | — | After the run, print where its time went (per phase, per origin, lookups); output unchanged |
 | `--segment-only` | — | Process only the package's reflection segment, not its configured targets; with `--check`, the check before publishing (§ 8.5) |
 | `--no-link` | — | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
 | `--verbose` | `-v` | Enable verbose output |
 | `--help` | `-h` | Show usage help |
 
+`reflectiongenerator --help` also lists the cache and project-traversal options.
+
 ---
 
-## 3. Generate Mode (Default)
+## 3. Targets
 
-Process specific files, directories, or glob patterns.
+Without targets the generator processes the package's configured targets
+(§ 6). Targets on the command line replace them: files, directories, or glob
+patterns.
 
 ```bash
-# Single file
-dart run tom_reflection_generator lib/main.dart
+# Configured targets
+reflectiongenerator
 
-# With explicit command
-dart run tom_reflection_generator generate lib/models/user.dart
+# Single file
+reflectiongenerator lib/main.dart
 
 # Directory (requires --all)
-dart run tom_reflection_generator --all lib/
+reflectiongenerator --all lib/
 
 # Glob patterns (quote to prevent shell expansion)
-dart run tom_reflection_generator "lib/**/*.dart"
+reflectiongenerator "lib/**/*.dart"
 
 # Multiple patterns
-dart run tom_reflection_generator "lib/**/*.dart" "test/**_test.dart"
+reflectiongenerator "lib/**/*.dart" "test/**_test.dart"
 ```
 
 ### Glob Pattern Examples
@@ -81,83 +96,89 @@ dart run tom_reflection_generator "lib/**/*.dart" "test/**_test.dart"
 
 ---
 
-## 4. Build Mode
-
-Use build.yaml configuration for consistent builds.
+## 4. Verifying the Output
 
 ```bash
-# Use default build.yaml
-dart run tom_reflection_generator build
+# Compare the committed output with what the generator emits; writes nothing
+buildkit :reflectiongenerator --check
 
-# Custom config file
-dart run tom_reflection_generator build --config reflection.yaml
-
-# Override with glob patterns
-dart run tom_reflection_generator build "test/**_test.dart"
-
-# Verbose build
-dart run tom_reflection_generator build -v
+# The package's segment only: the check before publishing (§ 8.5)
+reflectiongenerator --check --segment-only
 ```
+
+`--check` regenerates in memory and fails naming every stale or missing file.
+The remedy is a normal run, followed by committing the result.
 
 ---
 
-## 5. build_runner Integration
+## 5. The build_runner Builder
 
-### 5.1 Setup
-
-Add to `pubspec.yaml`:
-
-```yaml
-dependencies:
-  tom_reflection: ^1.0.0
-
-dev_dependencies:
-  build_runner: ^2.4.0
-  tom_reflection_generator: ^1.0.0
-```
-
-### 5.2 Configuration (build.yaml)
-
-Configure in your project's `build.yaml`:
+The package also ships a `build_runner` builder, `reflection_generator`
+(`lib/reflection_generator.dart`), for projects that use build_runner. It is
+not recommended: it lacks what the command-line generator has. It generates
+each input as a whole program (no reflection segments and no linking against
+them), has no `--check`, rewrites its outputs on every build, ignores
+`buildkit.yaml` and always writes `.reflection.dart`.
 
 ```yaml
 targets:
   $default:
     builders:
-      tom_reflection_generator|reflection_generator:
+      tom_reflection_generator:reflection_generator:
         generate_for:
           - lib/**/*.dart
-          - test/**_test.dart
         options:
-          extension: .reflection.dart
+          extension: .reflection.dart   # read by the CLI fallback; the builder ignores it
 ```
 
-### 5.3 Running build_runner
-
 ```bash
-# One-time build
 dart run build_runner build
-
-# Watch mode (rebuilds on changes)
-dart run build_runner watch
-
-# Clean and rebuild
-dart run build_runner build --delete-conflicting-outputs
 ```
 
 ---
 
 ## 6. Configuration Reference
 
-### 6.1 build.yaml Options
+### 6.1 buildkit.yaml Options
+
+The `tom_reflection_generator:` section of the package's `buildkit.yaml`:
+
+```yaml
+tom_reflection_generator:
+  generate_for:
+    - lib/main.dart
+  reflection_segment: true
+```
 
 | Option | Type | Default | Description |
 | -------- | ------ | --------- | ------------- |
-| `generate_for` | List\<String\> | **required** | Glob patterns for input files |
-| `extension` | String | `.reflection.dart` | Output file extension |
+| `generate_for` | List\<String\> | — | Entry points or glob patterns for input files |
 | `reflection_segment` | bool | `false` | Also write the package's reflection segment (`lib/src/<package>.reflection_segment.dart`) and its manifest (§ 8.3) |
+| `package` | String | `tom_reflection` | Reflection package whose annotations trigger generation |
+| `extension` | String | `.reflection.dart` | Output file extension |
+| `use_all_capabilities` | bool | `false` | Generate full reflection metadata |
 
-### 6.2 Standalone CLI Options
+A package with neither `generate_for` nor `reflection_segment: true` is skipped.
+
+### 6.2 build.yaml Fallback
+
+When `buildkit.yaml` has no `tom_reflection_generator:` section (a package not
+set up with buildkit), the generator reads the builder's entry in `build.yaml`:
+its `generate_for`, and the `reflection_segment` and `extension` options.
+
+```yaml
+targets:
+  $default:
+    builders:
+      tom_reflection_generator:reflection_generator:
+        generate_for:
+          - lib/main.dart
+        options:
+          reflection_segment: true
+          extension: .reflection.dart
+```
+
+### 6.3 Command-Line Options
 
 | Option | Default | Description |
 | -------- | --------- | ------------- |
@@ -165,6 +186,7 @@ dart run build_runner build --delete-conflicting-outputs
 | `--extension` | `.reflection.dart` | Output file extension |
 | `--useAllCapabilities` | `false` | Generate full reflection metadata |
 | `--check` | `false` | Compare against committed output instead of writing it |
+| `--force` | `false` | Rewrite every output and stamp this generator's version |
 | `--timings` | `false` | Print a timing breakdown of the run; output unchanged |
 | `--segment-only` | `false` | Process only the package's reflection segment (§ 8.5) |
 | `--no-link` | `false` | Generate the whole program into a seed instead of linking it against segments (§ 8.4) |
@@ -277,7 +299,7 @@ a program linked against a stale one leaves it out (§ 8.4). So a package's
 segment must be current when the package is published:
 
 ```bash
-dart run tom_reflection_generator --check --segment-only
+reflectiongenerator --check --segment-only
 ```
 
 checks only the segment and its manifest — not the package's configured
@@ -287,6 +309,14 @@ fails `--segment-only` with "has no reflection segment" rather than passing.
 In the Tom workspace the staged publishing script
 (`_bin/publishing/publish_staged.sh`) runs this check, and requires both files
 committed, before it stages a package.
+
+### 8.6 Unchanged Output
+
+A run writes only what changed: an output whose bytes are what the generator
+emits is not rewritten, and a segment made by another generator version whose
+code is the same is kept as it is, its old version stamp included. `--force`
+rewrites every output and stamps the current generator version. Details:
+`doc/reflection_generator.md` § Unchanged output.
 
 ---
 
@@ -350,12 +380,11 @@ buildkit runs the generator as a nested tool; see the buildkit user guide.
 | No output generated | Ensure class has `@TomComponent()` annotation |
 | Analyzer errors | Fix compilation errors in source first |
 | Missing pubspec.yaml | Run from project root directory |
-| Part directive missing | Add `part 'file.reflection.dart';` to source |
 
 ### Debug Mode
 
 ```bash
-dart run tom_reflection_generator --all lib/ --verbose
+reflectiongenerator --all lib/ --verbose
 ```
 
 ### Clean Build
@@ -365,15 +394,15 @@ dart run tom_reflection_generator --all lib/ --verbose
 find lib -name "*.reflection.dart" -delete
 
 # Regenerate
-dart run tom_reflection_generator --all lib/
+reflectiongenerator --all lib/
 ```
 
 ---
 
 ## 11. Best Practices
 
-1. **Add part directives** - Source files need `part 'file.reflection.dart';`
+1. **Call `initializeReflection()`** - The entry point imports its generated library and calls it first in `main` (§ 8.2)
 2. **Version control** - Commit generated files for reproducibility
-3. **Use build_runner** - For automatic regeneration on file changes
+3. **Check before committing** - `buildkit :reflectiongenerator --check` catches stale output
 4. **Quote globs** - Prevent shell expansion: `"lib/**/*.dart"`
 5. **Fix errors first** - Generator requires valid Dart source

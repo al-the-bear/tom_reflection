@@ -13,10 +13,10 @@ Measured on 2026-12-09 with `tom_reflection` 1.2.0 and
 | ------ | ----- |
 | Test files | 73 |
 | Tests (`dart test`) | 306, all passing |
-| Committed seeds up to date (`dart run tom_reflection_generator --check`) | 73 of 73 |
+| Committed seeds up to date (`buildkit :reflectiongenerator --check`) | 73 of 73 |
 
 Run the suite with `testkit :test` (or `dart test`) in `tom_reflection_test`,
-and check the committed seeds with `dart run tom_reflection_generator --check`.
+and check the committed seeds with `buildkit :reflectiongenerator --check`.
 
 ## What the suite covers
 

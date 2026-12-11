@@ -169,11 +169,9 @@ void main() {
 Generate the `quick_start.reflection.dart` first:
 
 ```bash
-dart run build_runner build           # build_runner
-# or:
-reflectiongenerator lib/quick_start.dart   # standalone CLI
-# or:
-buildkit :reflectiongenerator         # nested under buildkit
+reflectiongenerator lib/quick_start.dart   # the CLI
+# or, in a Tom workspace (targets from buildkit.yaml):
+buildkit :reflectiongenerator
 ```
 
 ## Example projects

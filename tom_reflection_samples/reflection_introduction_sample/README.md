@@ -480,7 +480,9 @@ them by hand.
 - [`tom_reflection`](../../tom_reflection/README.md) — the runtime library
   reference (full mirror API and capability list).
 - [`tom_reflection_generator`](../../tom_reflection_generator/README.md) — the
-  generator (builder, CLI, and `build.yaml` / `buildkit.yaml` configuration).
+  generator (the `reflectiongenerator` CLI and `buildkit :reflectiongenerator`,
+  the `buildkit.yaml` configuration, and the build_runner builder that is not
+  recommended).
 - The samples index: [`../README.md`](../README.md).
 
 For the *other* engine — build-time structural reflection that produces a

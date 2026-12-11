@@ -36,9 +36,10 @@ lib/src/reflection_generator/
 
 `generateReflection(projectRoot:, targets:, options:)` runs one project:
 
-1. **Targets.** The configured entry points (`build.yaml` `generate_for`, the
-   `tom_reflection_generator:` section of `buildkit.yaml`, or positional
-   arguments), and the package's segment when it opts in
+1. **Targets.** The configured entry points (positional arguments, else
+   `generate_for` of the `tom_reflection_generator:` section of `buildkit.yaml`,
+   else the builder's `generate_for` in `build.yaml`, the fallback for a
+   package without that section), and the package's segment when it opts in
    (`reflection_segment: true`).
 2. **Summary cache stage** (`tom_analyzer_shared`). Dependencies are loaded from
    analyzer summaries: `hosted` and `sdk` ones by version, `path` ones by a hash
@@ -102,8 +103,9 @@ emitter then writes one `ReflectorData` per reflector.
 `libraryFor`, `fileIdForElement`, `astNodeFor`, `isImportable` and the visible
 `libraries`. `StandaloneLibraryResolver` implements it for the CLI and keeps
 each resolved library for the run, so a library is resolved once however many
-of its elements are mirrored. `BuildRunnerLibraryResolver` implements it inside
-`build_runner`.
+of its elements are mirrored. `BuildRunnerLibraryResolver` implements it for the
+build_runner builder the package also ships (not recommended: no segments, no
+linking, no `--check`).
 
 ### SegmentLinkSession, SegmentLink, GeneratedSegment
 

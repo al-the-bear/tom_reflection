@@ -32,8 +32,9 @@ for the build-time structural model.
   consume at build time (engine 2).
 - **Keep generated code small** — declare exactly which reflective operations
   you need via *capabilities*, so only the necessary mirror data is emitted.
-- **Generate `*.reflection.dart` and `*.r.dart`** from `build_runner`, a
-  standalone CLI, or nested under `buildkit`.
+- **Generate `*.reflection.dart`** with the `reflectiongenerator` CLI, in a Tom
+  workspace as `buildkit :reflectiongenerator` (configured in `buildkit.yaml`),
+  and `*.r.dart` with the `reflector` CLI or its build_runner builder.
 
 ## Two engines (the one thing to understand first)
 
@@ -41,8 +42,8 @@ This repo holds **two distinct reflection technologies**. They are not two
 versions of one thing — they have different origins, run at different times, and
 serve different consumers. Pick the right one before reading any package README.
 
-| | **Engine 1 — `tom_reflection`** | **Engine 2 — `tom_reflector`** |
-|---|---|---|
+| Aspect | **Engine 1 — `tom_reflection`** | **Engine 2 — `tom_reflector`** |
+| --- | --- | --- |
 | Origin | fork of `reflectable` (Dart team) | original work (ex `tom_analyzer`) |
 | When it runs | **runtime** — mirrors on live objects | **build time** — static analysis |
 | Output | `*.reflection.dart` | `*.r.dart` + `tom_reflector_model` object graph |
@@ -61,22 +62,22 @@ generation, workspace indexing), insulated from analyzer/Dart version churn.
 ### Engine 1 — runtime mirrors
 
 | Package | What it is | Binary |
-|---------|-----------|--------|
+| --- | --- | --- |
 | [`tom_reflection`](tom_reflection/README.md) | Runtime mirror-based reflection library — the `reflectable` fork. Defines `Reflection`, the capability set, and the mirror API. | — |
-| [`tom_reflection_generator`](tom_reflection_generator/README.md) | Code generator for engine 1: a `build_runner` builder **and** standalone/buildkit-nested CLI that emits `*.reflection.dart`. | `reflectiongenerator` |
+| [`tom_reflection_generator`](tom_reflection_generator/README.md) | Code generator for engine 1: the standalone/buildkit-nested CLI that emits `*.reflection.dart` and reflection segments (a build_runner builder ships too, not recommended). | `reflectiongenerator` |
 | [`tom_reflection_test`](tom_reflection_test/README.md) | End-to-end fixture suite exercising the engine-1 generator (not user-facing samples). | — |
 
 ### Engine 2 — build-time structural model
 
 | Package | What it is | Binary |
-|---------|-----------|--------|
+| --- | --- | --- |
 | [`tom_reflector`](tom_reflector/README.md) | Analyzer-based reflection engine + CLI. Two modes: legacy barrels and entry-point reachability. Emits `*.r.dart`. | `reflector` |
 | [`tom_reflector_model`](tom_reflector_model/README.md) | Pure, serializable object model for engine-2 results (classes, methods, parameters, types) with JSON/YAML round-trip. | — |
 
 ### Samples
 
 | Folder | What it is |
-|--------|-----------|
+| --- | --- |
 | [`tom_reflection_samples`](tom_reflection_samples/README.md) | Seven runnable sample projects with long-form tutorials, split across both engines. |
 
 ## Getting started
@@ -106,9 +107,9 @@ void main() {
 }
 ```
 
-Generate the `*.reflection.dart` with the builder
-(`dart run build_runner build`) or the CLI (`reflectiongenerator` /
-`buildkit :reflectiongenerator`).
+Generate the `*.reflection.dart` with the CLI: `buildkit :reflectiongenerator`
+in a Tom workspace (configured in the package's `buildkit.yaml`), or
+`reflectiongenerator` directly; `--check` verifies the committed files.
 
 ### Engine 2 — analyze code into a model
 
@@ -132,7 +133,7 @@ which emits `*.r.dart` plus the serializable `tom_reflector_model` graph.
 Ordered beginner → advanced; engine 1 first, then engine 2.
 
 | Sample | Engine | Demonstrates |
-|--------|--------|--------------|
+| --- | --- | --- |
 | [`reflection_introduction_sample`](tom_reflection_samples/reflection_introduction_sample/README.md) | 1 | Annotate → generate → reflect → invoke; read a getter on a small domain. |
 | [`reflection_advanced_sample`](tom_reflection_samples/reflection_advanced_sample/README.md) | 1 | Declarations, `newInstance`, static members, type relations, generics & mixins. |
 | [`reflection_capability_sample`](tom_reflection_samples/reflection_capability_sample/README.md) | 1 | How each capability gates generated code; minimal vs `useAllCapabilities`; pattern capabilities. |
@@ -144,7 +145,7 @@ Ordered beginner → advanced; engine 1 first, then engine 2.
 ## Documentation index
 
 | Topic | Document |
-|-------|----------|
+| --- | --- |
 | Engine-1 generator (builder + CLI) | [`tom_reflection_generator/doc/reflection_generator.md`](tom_reflection_generator/doc/reflection_generator.md) |
 | Engine-1 generator CLI reference | [`tom_reflection_generator/doc/reflectiongenerator_user_reference.md`](tom_reflection_generator/doc/reflectiongenerator_user_reference.md) |
 | Engine-1 generator internals | [`tom_reflection_generator/doc/reflection_generator_implementation.md`](tom_reflection_generator/doc/reflection_generator_implementation.md) |
@@ -155,7 +156,7 @@ Ordered beginner → advanced; engine 1 first, then engine 2.
 
 ## Repository layout
 
-```
+```text
 tom_reflection/                  # this repo (GitHub: al-the-bear/tom_reflection, public, BSD 3-Clause)
 ├── tom_reflection/              # engine 1: runtime mirror library (reflectable fork)
 ├── tom_reflection_generator/    # engine 1: *.reflection.dart generator (builder + `reflectiongenerator` CLI)
