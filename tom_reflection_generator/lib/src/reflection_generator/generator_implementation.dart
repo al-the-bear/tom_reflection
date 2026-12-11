@@ -118,7 +118,6 @@ class GeneratorImplementation {
   late final LibraryResolver _resolver;
   var _libraries = <LibraryElementImpl>[];
   final _librariesByName = <String, LibraryElement>{};
-  late final bool _formatted;
   late final List<WarningKind> _suppressedWarnings;
 
   /// The first annotation each reflector class was found in.
@@ -1433,7 +1432,7 @@ void initializeReflection() {
   r.memberSymbolMap = _memberSymbolMap;
 }
 ''';
-    return _formatIfRequested(result);
+    return _format(result);
   }
 
   /// [code] with its import prefixes renumbered by import URI, and the
@@ -1509,19 +1508,17 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     return reflectionImports;
   }
 
-  /// [result], formatted when the build asked for it.
-  String _formatIfRequested(String result) {
-    if (_formatted) {
-      var languageVersion =
-          _getFormatterLanguageVersion() ?? DartFormatter.latestLanguageVersion;
-      var formatter = DartFormatter(languageVersion: languageVersion);
-      final unformatted = result;
-      result = timedPhaseSync(
-        TimingPhase.formatting,
-        () => formatter.format(unformatted),
-      );
-    }
-    return result;
+  /// [result] formatted with dart_style, in the language version
+  /// `REFLECTION_FORMATTER_LANGUAGE_VERSION` names, else the formatter's
+  /// latest: every seed and segment is written formatted.
+  String _format(String result) {
+    final languageVersion =
+        _getFormatterLanguageVersion() ?? DartFormatter.latestLanguageVersion;
+    final formatter = DartFormatter(languageVersion: languageVersion);
+    return timedPhaseSync(
+      TimingPhase.formatting,
+      () => formatter.format(result),
+    );
   }
 
   /// Perform the build which produces a set of statically generated
@@ -1532,6 +1529,10 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     FileId generatedLibraryId,
     LibraryElement inputLibrary,
     List<LibraryElementImpl> visibleLibraries,
+    @Deprecated(
+      'Ignored: the output is always formatted. Removed in the next major '
+      'version.',
+    )
     bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(
@@ -1542,7 +1543,6 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
       generatedLibraryId,
       inputLibrary,
       visibleLibraries,
-      formatted,
       suppressedWarnings,
     ),
   );
@@ -1554,10 +1554,8 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     FileId generatedLibraryId,
     LibraryElement inputLibrary,
     List<LibraryElementImpl> visibleLibraries,
-    bool formatted,
     List<WarningKind> suppressedWarnings,
   ) async {
-    _formatted = formatted;
     _suppressedWarnings = suppressedWarnings;
 
     // The [_resolver] provides all the static information.
@@ -1656,11 +1654,14 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     List<LibraryElementImpl> visibleLibraries,
     List<SegmentLink> links,
     String seedName,
+    @Deprecated(
+      'Ignored: the output is always formatted. Removed in the next major '
+      'version.',
+    )
     bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
     const nothingLinked = LinkedSeed._(null, {}, true);
-    _formatted = formatted;
     _suppressedWarnings = suppressedWarnings;
     _resolver = resolver;
     _libraries = visibleLibraries;
@@ -1788,7 +1789,7 @@ void initializeReflection() {
 ${registrations.join('\n')}
 }
 """;
-    return LinkedSeed._(_formatIfRequested(result), {}, false);
+    return LinkedSeed._(_format(result), {}, false);
   });
 
   /// Builds the reflection segment of the package [packageName]: for every
@@ -1808,10 +1809,13 @@ ${registrations.join('\n')}
     List<LibraryElement> packageLibraries,
     List<LibraryElementImpl> visibleLibraries,
     SegmentFingerprintInputs fingerprintInputs,
+    @Deprecated(
+      'Ignored: the output is always formatted. Removed in the next major '
+      'version.',
+    )
     bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
-    _formatted = formatted;
     _suppressedWarnings = suppressedWarnings;
     _resolver = resolver;
     _libraries = visibleLibraries;
@@ -1890,7 +1894,7 @@ final Map<Symbol, String>? reflectionSegmentMemberSymbols = ${segmentCode.member
       code: segmentCode,
     );
     return GeneratedSegment(
-      _formatIfRequested(library),
+      _format(library),
       manifest,
       segmentCode.excludedReflectors,
     );

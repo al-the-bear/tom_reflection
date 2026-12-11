@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.15.0
+
+### Changed — the output is always formatted (build_tom reflbin4)
+
+- `GeneratorImplementation.buildMirrorLibrary`, `buildLinkedMirrorLibrary`
+  and `buildSegmentLibrary`: the `formatted` argument is deprecated and
+  ignored; the output is always formatted with dart_style. Every caller
+  passed `true`, and the build_runner builder never read its `formatted`
+  option, so generated files do not change. `formatted: false` used to
+  return the code unformatted. The argument is removed in the next major
+  version.
+- The `formatted` option is gone from the documented `build.yaml` options
+  and from `--help`; `doc/reflection_generator.md` says how the output is
+  formatted and what it costs.
+
 ## 1.14.2
 
 ### Documentation

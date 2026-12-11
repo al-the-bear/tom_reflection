@@ -54,9 +54,11 @@ lib/src/reflection_generator/
    `--no-link`, it is the whole program (`buildMirrorLibrary`).
 5. **The segment** (`processReflectionSegment`): the package's own libraries
    are generated as its segment with a manifest (`buildSegmentLibrary`).
-6. **Write or check.** The output is formatted (`DartFormatter`) when
-   `formatted` is set, then written, or with `--check` compared with the
-   committed file; a difference is reported `STALE`, naming the file.
+6. **Write or check.** The output is always formatted with dart_style's
+   `DartFormatter`, in the language version
+   `REFLECTION_FORMATTER_LANGUAGE_VERSION` names, else the formatter's
+   latest; then it is written, or with `--check` compared with the committed
+   file; a difference is reported `STALE`, naming the file.
 
 ## Classes
 
@@ -82,6 +84,9 @@ Future<GeneratedSegment> buildSegmentLibrary(resolver, packageName,
     generatedLibraryId, packageLibraries, visibleLibraries,
     fingerprintInputs, formatted, suppressedWarnings);
 ```
+
+`formatted` is deprecated and ignored in all three: the output is always
+formatted. It is removed in the next major version.
 
 Each computes the reflected world (`_computeWorld`): the reflector classes
 (subclasses of `Reflection`) and the classes annotated with them, the

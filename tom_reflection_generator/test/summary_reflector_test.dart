@@ -18,6 +18,8 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_reflection_generator/tom_reflection_generator.dart';
 
+import 'support/libraries.dart';
+
 void main() {
   final packageRoot = Directory.current.path;
   final fixture = p.join(
@@ -35,7 +37,7 @@ void main() {
     );
     try {
       final library = (await resolver.resolveFile(fixture))!;
-      final visible = _transitiveLibraries(library);
+      final visible = transitiveLibraries(library);
       const inputId = FileId(
         'tom_reflection_generator',
         'test/fixtures/summary_reflector_fixture.dart',
@@ -76,27 +78,6 @@ void main() {
       resolver.dispose();
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
-}
-
-/// The libraries [entryPoint] reaches by imports and exports, as the
-/// generation pipeline passes them to the generator.
-List<LibraryElement> _transitiveLibraries(LibraryElement entryPoint) {
-  final libraries = <LibraryElement>[entryPoint];
-  final seen = <String>{entryPoint.identifier};
-  final toProcess = [entryPoint];
-  while (toProcess.isNotEmpty) {
-    final library = toProcess.removeLast();
-    for (final next in [
-      ...library.firstFragment.importedLibraries,
-      ...library.exportedLibraries,
-    ]) {
-      if (seen.add(next.identifier)) {
-        libraries.add(next);
-        toProcess.add(next);
-      }
-    }
-  }
-  return libraries;
 }
 
 /// Answers as [_inner] does, except that the constructor of a reflector class

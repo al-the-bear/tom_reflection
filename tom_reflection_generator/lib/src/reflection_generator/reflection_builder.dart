@@ -85,8 +85,5 @@ class ReflectionGenerator implements Builder {
 /// Factory function to create a [ReflectionGenerator] for build_runner.
 ///
 /// This is the entry point referenced in build.yaml configurations.
-ReflectionGenerator reflectionGenerator(BuilderOptions options) {
-  var config = Map<String, Object>.from(options.config);
-  config.putIfAbsent('entry_points', () => ['**.dart']);
-  return ReflectionGenerator(options);
-}
+ReflectionGenerator reflectionGenerator(BuilderOptions options) =>
+    ReflectionGenerator(options);

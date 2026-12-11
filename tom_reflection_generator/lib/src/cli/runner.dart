@@ -464,7 +464,6 @@ build.yaml format:
             - lib/**/*.dart
             - test/**_test.dart
           options:
-            formatted: true
             extension: .reflection.dart
 ''');
 }

@@ -267,7 +267,7 @@ Future<void> main() async {
     outputId,
     library,
     visibleLibraries.cast(),
-    true,        // formatted
+    true,        // formatted: deprecated, ignored (always formatted)
     const [],    // extra suppress-warnings
   );
   // Write `source` to outputId.

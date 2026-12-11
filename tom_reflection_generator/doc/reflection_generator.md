@@ -237,6 +237,15 @@ time, so two runs write the same bytes, wherever the package is checked out.
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
 
+### Formatted output
+
+Every seed and segment is formatted with dart_style before it is written or
+compared, in the formatter's latest language version
+(`REFLECTION_FORMATTER_LANGUAGE_VERSION=<major>.<minor>` names another).
+Formatting is part of every run: `--timings` shows it as
+`formatting (DartFormatter)`, about a tenth to a third of a run in the
+tom_core packages, whose largest outputs are about 2 MB.
+
 ### Unchanged output
 
 A run that has nothing to change writes nothing:

@@ -129,7 +129,6 @@ targets:
           - lib/**/*.dart
           - test/**_test.dart
         options:
-          formatted: true
           extension: .reflection.dart
 ```
 
@@ -155,7 +154,6 @@ dart run build_runner build --delete-conflicting-outputs
 | Option | Type | Default | Description |
 | -------- | ------ | --------- | ------------- |
 | `generate_for` | List\<String\> | **required** | Glob patterns for input files |
-| `formatted` | bool | `true` | Format generated code |
 | `extension` | String | `.reflection.dart` | Output file extension |
 | `reflection_segment` | bool | `false` | Also write the package's reflection segment (`lib/src/<package>.reflection_segment.dart`) and its manifest (§ 8.3) |
 
