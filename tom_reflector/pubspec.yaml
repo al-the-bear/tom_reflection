@@ -9,7 +9,7 @@ environment:
 
 # Add regular dependencies here.
 dependencies:
-  analyzer: ^10.0.0
+  analyzer: ^14.5.0
   args: ^2.4.0
   collection: ^1.18.0
   crypto: ^3.0.3
@@ -22,13 +22,12 @@ dependencies:
   # Dart-SDK locator (resolveDartSdkPath) so AOT-compiled binaries find the SDK;
   # it does NOT use the summary-cache feature (see analyzer_context_builder).
   #
-  # The floor is 0.7.0 or above even so, because tom_reflector sits above a
-  # large part of the workspace: everything resolving through it inherits the
-  # bound, and a bound admitting 0.6.x admits the abandoned
-  # `.tom/tom_tool_cache/` summary root for those packages that DO use the
-  # cache. Pinned to the current release rather than a bare `>=0.7.0` so the
-  # floor states what is actually exercised.
-  tom_analyzer_shared: ">=0.7.5"
+  # The floor is the release the reflection generator takes too (0.15.0, on
+  # analyzer 14): everything resolving through tom_reflector inherits the
+  # bound, and the 0.7.x line keeps truncated summary bundles and deletes a
+  # bundle a concurrent run links against, silently dropping types from the
+  # generated code of the packages that do use the cache.
+  tom_analyzer_shared: ">=0.15.0 <1.0.0"
   tom_build_base: ">=2.19.1"
 
 dev_dependencies:

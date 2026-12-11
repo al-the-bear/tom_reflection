@@ -1,5 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
+// ignore_for_file: type=lint, deprecated_member_use, experimental_member_use
 import 'package:tom_reflector/tom_reflector.dart' as ta;
 import 'package:analyzer_demo/sample_code.dart' as lib0;
 

@@ -10,20 +10,15 @@ class AnalyzerContextBuilder {
   AnalysisContextCollection build({
     required String rootPath,
     List<String>? includedPaths,
-    List<String>? excludedPaths,
     ResourceProvider? resourceProvider,
   }) {
     final normalizedRoot = _normalizePath(rootPath);
     final includes = (includedPaths == null || includedPaths.isEmpty)
         ? [normalizedRoot]
         : includedPaths.map(_normalizePath).toList();
-    final excludes = (excludedPaths ?? const [])
-        .map(_normalizePath)
-        .toList(growable: false);
 
     return AnalysisContextCollection(
       includedPaths: includes,
-      excludedPaths: excludes,
       // Without an explicit SDK path the analyzer derives one from
       // `Platform.resolvedExecutable`. That is correct under `dart run` (it
       // points at the `dart` binary), but wrong for an AOT-compiled executable

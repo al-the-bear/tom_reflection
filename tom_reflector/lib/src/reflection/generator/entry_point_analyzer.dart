@@ -577,10 +577,10 @@ class EntryPointAnalyzer {
     if (name == null) return null;
 
     for (final decl in unit.declarations) {
-      if (decl is ClassDeclaration && decl.name.lexeme == name) {
+      if (decl is ClassDeclaration && decl.namePart.typeName.lexeme == name) {
         return decl;
       }
-      if (decl is EnumDeclaration && decl.name.lexeme == name) {
+      if (decl is EnumDeclaration && decl.namePart.typeName.lexeme == name) {
         return decl;
       }
       if (decl is MixinDeclaration && decl.name.lexeme == name) {
@@ -599,7 +599,8 @@ class EntryPointAnalyzer {
       if (decl is ExtensionDeclaration && decl.name?.lexeme == name) {
         return decl;
       }
-      if (decl is ExtensionTypeDeclaration && decl.name.lexeme == name) {
+      if (decl is ExtensionTypeDeclaration &&
+          decl.namePart.typeName.lexeme == name) {
         return decl;
       }
       if (decl is TypeAlias && decl.name.lexeme == name) {

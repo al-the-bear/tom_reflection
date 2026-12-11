@@ -25,8 +25,14 @@ const _toolKey = 'tom_reflector';
 class ReflectorExecutor extends CommandExecutor {
   @override
   Future<ItemResult> execute(CommandContext context, CliArgs args) async {
-    // Skip projects without tom_reflector config
-    if (!hasTomBuildConfig(context.path, _toolKey)) {
+    final entryPoints = args.extraOptions['entry'] as List<String>? ?? const [];
+    final barrelOverride = args.extraOptions['barrel'] as String?;
+    final outputPath = args.extraOptions['output'] as String?;
+
+    // Skip projects without tom_reflector config, unless the command line
+    // names the input: then the caller chose this project.
+    final namesInput = entryPoints.isNotEmpty || barrelOverride != null;
+    if (!namesInput && !hasTomBuildConfig(context.path, _toolKey)) {
       return ItemResult.success(path: context.path, name: context.name);
     }
 
@@ -39,10 +45,6 @@ class ReflectorExecutor extends CommandExecutor {
       print('  $relativePath');
       return ItemResult.success(path: context.path, name: context.name);
     }
-
-    final entryPoints = args.extraOptions['entry'] as List<String>? ?? const [];
-    final barrelOverride = args.extraOptions['barrel'] as String?;
-    final outputPath = args.extraOptions['output'] as String?;
 
     try {
       final success = await _processProject(
@@ -134,8 +136,10 @@ Future<bool> _runNewReflect({
   bool dryRun = false,
 }) async {
   final config = gen.ReflectionConfig(
-    entryPoints: entryPoints,
-    output: outputPath,
+    entryPoints: [
+      for (final entry in entryPoints) _inProject(projectPath, entry),
+    ],
+    output: outputPath == null ? null : _inProject(projectPath, outputPath),
     defaults: gen.ReflectionDefaults(),
     filters: const [],
     dependencyConfig: gen.DependencyConfig(),
@@ -172,7 +176,7 @@ Future<bool> _runLegacyReflect({
 }) async {
   final resolvedOutput = _resolveReflectionOutput(
     barrelPath: barrelPath,
-    outputFile: outputPath,
+    outputFile: outputPath == null ? null : _inProject(projectPath, outputPath),
   );
 
   final analyzer = TomAnalyzer();
@@ -182,9 +186,10 @@ Future<bool> _runLegacyReflect({
     followReExports: config.followReExports,
     followReExportPackages: config.followReExportPackages,
     skipReExports: config.skipReExports,
-    // The previous run's output sits in the package; reflecting it would make
-    // the new output describe (and import) itself.
-    excludePaths: [resolvedOutput],
+    // Generated outputs sit in the package: reflecting the previous output
+    // makes the new one describe (and import) itself, and reflecting another
+    // barrel's output makes the two never agree. A `*.r.dart` is never input.
+    excludePaths: {resolvedOutput, ..._generatedOutputs(projectPath)},
   );
 
   final model = ReflectionModel.fromAnalysis(analysis);
@@ -214,6 +219,28 @@ String _resolveReflectionOutput({
   final defaultPath = p.setExtension(barrelPath, '.r.dart');
   return _ensureRdartExtension(defaultPath);
 }
+
+/// The project's generated reflection files (`*.r.dart`), outside
+/// `.dart_tool` and `build`.
+List<String> _generatedOutputs(String projectPath) {
+  final root = Directory(projectPath);
+  if (!root.existsSync()) return const [];
+  return [
+    for (final entity in root.listSync(recursive: true, followLinks: false))
+      if (entity is File &&
+          entity.path.endsWith('.r.dart') &&
+          !p
+              .split(p.relative(entity.path, from: projectPath))
+              .any((part) => part == '.dart_tool' || part == 'build'))
+        entity.path,
+  ];
+}
+
+/// A path the command line gives, taken relative to the project it names
+/// (as `--barrel` is), not to the directory the tool was started in: a scan
+/// visits projects other than the working directory.
+String _inProject(String projectPath, String path) =>
+    p.isAbsolute(path) ? path : p.join(projectPath, path);
 
 String _ensureRdartExtension(String path) {
   return path.endsWith('.r.dart') ? path : '$path.r.dart';

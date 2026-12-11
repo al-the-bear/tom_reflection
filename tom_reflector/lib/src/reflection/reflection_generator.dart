@@ -126,6 +126,10 @@ class ReflectionGenerator {
 
     buffer.writeln('// GENERATED CODE - DO NOT MODIFY BY HAND');
     buffer.writeln('// coverage:ignore-file');
+    buffer.writeln(
+      '// ignore_for_file: type=lint, deprecated_member_use, '
+      'experimental_member_use',
+    );
     buffer.writeln("import 'package:tom_reflector/tom_reflector.dart' as ta;");
     for (final entry in importAliases.entries) {
       buffer.writeln("import '${entry.key}' as ${entry.value};");

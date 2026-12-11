@@ -69,7 +69,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 435
+          offset: 513
           length: 8
         documentation: null
         annotations:
@@ -135,7 +135,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 51041
+          offset: 51119
           length: 6
         documentation: null
         annotations:
@@ -201,7 +201,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 59261
+          offset: 59339
           length: 7
         documentation: null
         annotations:
@@ -267,7 +267,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 61051
+          offset: 61129
           length: 11
         documentation: null
         annotations:
@@ -333,7 +333,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 61108
+          offset: 61186
           length: 15
         documentation: null
         annotations:
@@ -399,7 +399,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 61175
+          offset: 61253
           length: 12
         documentation: null
         annotations:
@@ -465,7 +465,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 61233
+          offset: 61311
           length: 8
         documentation: null
         annotations:
@@ -531,7 +531,7 @@ libraries:
         location:
           line: 0
           column: 0
-          offset: 63384
+          offset: 63462
           length: 13
         documentation: null
         annotations:
@@ -1186,7 +1186,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:
@@ -1624,14 +1624,14 @@ libraries:
           -
             id: ctor_2
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.MathOperation"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.MathOperation.new"
             declaringTypeId: class_2
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 13
+              length: 17
             documentation: null
             annotations:
 
@@ -1644,7 +1644,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_1
@@ -1874,14 +1874,14 @@ libraries:
           -
             id: ctor_3
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Day"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Day.new"
             declaringTypeId: enum_1
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 3
+              length: 7
             documentation: null
             annotations:
 
@@ -1894,7 +1894,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_2
         name: Season
@@ -2096,14 +2096,14 @@ libraries:
           -
             id: ctor_4
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Season"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Season.new"
             declaringTypeId: enum_2
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 6
+              length: 10
             documentation: null
             annotations:
 
@@ -2179,7 +2179,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_3
         name: HttpStatus
@@ -2457,14 +2457,14 @@ libraries:
           -
             id: ctor_5
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.HttpStatus"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.HttpStatus.new"
             declaringTypeId: enum_3
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 10
+              length: 14
             documentation: null
             annotations:
 
@@ -2526,7 +2526,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_4
         name: Operation
@@ -2785,14 +2785,14 @@ libraries:
           -
             id: ctor_6
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Operation"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Operation.new"
             declaringTypeId: enum_4
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 9
+              length: 13
             documentation: null
             annotations:
 
@@ -2829,7 +2829,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_5
         name: LogLevel
@@ -2999,14 +2999,14 @@ libraries:
           -
             id: ctor_7
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.LogLevel"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.LogLevel.new"
             declaringTypeId: enum_5
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 8
+              length: 12
             documentation: null
             annotations:
 
@@ -3043,7 +3043,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_6
         name: Priority
@@ -3155,14 +3155,14 @@ libraries:
           -
             id: ctor_8
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Priority"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Priority.new"
             declaringTypeId: enum_6
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 8
+              length: 12
             documentation: null
             annotations:
 
@@ -3175,7 +3175,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_7
         name: Role
@@ -3280,14 +3280,14 @@ libraries:
           -
             id: ctor_9
             name: new
-            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Role"
+            qualifiedName: "package:dart_overview/enums/basics/run_basics.dart.Role.new"
             declaringTypeId: enum_7
             sourceFileId: file_10
             location:
               line: 0
               column: 0
               offset: 0
-              length: 4
+              length: 8
             documentation: null
             annotations:
 
@@ -3300,7 +3300,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
     mixins:
       -
         id: mixin_1
@@ -3571,14 +3571,14 @@ libraries:
           -
             id: ctor_10
             name: new
-            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Box"
+            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Box.new"
             declaringTypeId: class_3
             sourceFileId: file_12
             location:
               line: 0
               column: 0
               offset: 0
-              length: 3
+              length: 7
             documentation: null
             annotations:
 
@@ -3629,7 +3629,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:
@@ -3739,14 +3739,14 @@ libraries:
           -
             id: ctor_11
             name: new
-            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Wrapper"
+            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Wrapper.new"
             declaringTypeId: class_4
             sourceFileId: file_12
             location:
               line: 0
               column: 0
               offset: 0
-              length: 7
+              length: 11
             documentation: null
             annotations:
 
@@ -3797,7 +3797,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_4
@@ -4082,14 +4082,14 @@ libraries:
           -
             id: ctor_12
             name: new
-            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Pair"
+            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Pair.new"
             declaringTypeId: class_5
             sourceFileId: file_12
             location:
               line: 0
               column: 0
               offset: 0
-              length: 4
+              length: 8
             documentation: null
             annotations:
 
@@ -4179,7 +4179,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_5
@@ -4485,14 +4485,14 @@ libraries:
           -
             id: ctor_13
             name: new
-            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Stack"
+            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Stack.new"
             declaringTypeId: class_6
             sourceFileId: file_12
             location:
               line: 0
               column: 0
               offset: 0
-              length: 5
+              length: 9
             documentation: null
             annotations:
 
@@ -4505,7 +4505,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_7
@@ -4940,14 +4940,14 @@ libraries:
           -
             id: ctor_14
             name: new
-            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Queue"
+            qualifiedName: "package:dart_overview/generics/generic_classes/run_generic_classes.dart.Queue.new"
             declaringTypeId: class_7
             sourceFileId: file_12
             location:
               line: 0
               column: 0
               offset: 0
-              length: 5
+              length: 9
             documentation: null
             annotations:
 
@@ -4960,7 +4960,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_11
@@ -5450,7 +5450,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
           -
             id: ctor_16
             name: none
@@ -5474,7 +5474,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_14
@@ -6000,7 +6000,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
           -
             id: ctor_18
             name: failure
@@ -6062,7 +6062,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_16
@@ -6588,14 +6588,14 @@ libraries:
           -
             id: ctor_19
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Person"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Person.new"
             declaringTypeId: class_10
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 6
+              length: 10
             documentation: null
             annotations:
 
@@ -6608,7 +6608,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_17
@@ -6777,14 +6777,14 @@ libraries:
           -
             id: ctor_20
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Dog"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Dog.new"
             declaringTypeId: class_11
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 3
+              length: 7
             documentation: null
             annotations:
 
@@ -6846,7 +6846,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_18
@@ -7015,14 +7015,14 @@ libraries:
           -
             id: ctor_21
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.User"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.User.new"
             declaringTypeId: class_12
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 4
+              length: 8
             documentation: null
             annotations:
 
@@ -7084,7 +7084,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
           -
             id: ctor_22
             name: guest
@@ -7108,7 +7108,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
           -
             id: ctor_23
             name: fromMap
@@ -7185,7 +7185,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_19
@@ -7360,14 +7360,14 @@ libraries:
           -
             id: ctor_24
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Calculator"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Calculator.new"
             declaringTypeId: class_13
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 10
+              length: 14
             documentation: null
             annotations:
 
@@ -7380,7 +7380,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_20
@@ -7793,14 +7793,14 @@ libraries:
           -
             id: ctor_25
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Rectangle"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Rectangle.new"
             declaringTypeId: class_14
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 9
+              length: 13
             documentation: null
             annotations:
 
@@ -7862,7 +7862,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:
@@ -8105,14 +8105,14 @@ libraries:
           -
             id: ctor_26
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.BankAccount"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.BankAccount.new"
             declaringTypeId: class_15
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 11
+              length: 15
             documentation: null
             annotations:
 
@@ -8174,7 +8174,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_24
@@ -8470,14 +8470,14 @@ libraries:
           -
             id: ctor_27
             name: new
-            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Circle"
+            qualifiedName: "package:dart_overview/classes/declarations/run_declarations.dart.Circle.new"
             declaringTypeId: class_16
             sourceFileId: file_14
             location:
               line: 0
               column: 0
               offset: 0
-              length: 6
+              length: 10
             documentation: null
             annotations:
 
@@ -8514,7 +8514,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:
@@ -8852,8 +8852,8 @@ files:
     libraryId: lib_2
     isPart: false
     partOfDirective: null
-    lines: 1731
-    contentHash: 6d12422c963fdca2f577aa9fa086b47203f8cfd2ee342dce44aad247d59c9fca
+    lines: 1732
+    contentHash: 5874aad5c042a41896d7fc487b0b32be2f854e2993dfbca2402568f774a1a18b
   -
     id: file_4
     path: lib/main.dart

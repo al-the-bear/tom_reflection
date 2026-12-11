@@ -1,5 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
+// ignore_for_file: type=lint, deprecated_member_use, experimental_member_use
 import 'package:tom_reflector/tom_reflector.dart' as ta;
 import 'package:dart_overview/classes/declarations/run_declarations.dart' as lib0;
 import 'package:dart_overview/enums/basics/run_basics.dart' as lib1;

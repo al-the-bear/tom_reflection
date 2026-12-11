@@ -89,14 +89,14 @@ libraries:
           -
             id: ctor_1
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.Entity"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.Entity.new"
             declaringTypeId: class_1
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 6
+              length: 10
             documentation: null
             annotations:
 
@@ -109,7 +109,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:
@@ -323,14 +323,14 @@ libraries:
           -
             id: ctor_2
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.Repository"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.Repository.new"
             declaringTypeId: class_2
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 10
+              length: 14
             documentation: null
             annotations:
 
@@ -343,7 +343,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_1
@@ -899,14 +899,14 @@ libraries:
           -
             id: ctor_3
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.User"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.User.new"
             declaringTypeId: class_3
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 4
+              length: 8
             documentation: null
             annotations:
 
@@ -1043,7 +1043,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_5
@@ -1702,14 +1702,14 @@ libraries:
           -
             id: ctor_4
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.Task"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.Task.new"
             declaringTypeId: class_4
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 4
+              length: 8
             documentation: null
             annotations:
 
@@ -1896,7 +1896,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_9
@@ -2517,7 +2517,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
           -
             id: ctor_6
             name: failure
@@ -2579,7 +2579,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
           -
             id: method_11
@@ -3239,14 +3239,14 @@ libraries:
           -
             id: ctor_7
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.Weekday"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.Weekday.new"
             declaringTypeId: enum_1
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 7
+              length: 11
             documentation: null
             annotations:
 
@@ -3259,7 +3259,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
       -
         id: enum_2
         name: Priority
@@ -3485,14 +3485,14 @@ libraries:
           -
             id: ctor_8
             name: new
-            qualifiedName: "package:analyzer_demo/sample_code.dart.Priority"
+            qualifiedName: "package:analyzer_demo/sample_code.dart.Priority.new"
             declaringTypeId: enum_2
             sourceFileId: file_2
             location:
               line: 0
               column: 0
               offset: 0
-              length: 8
+              length: 12
             documentation: null
             annotations:
 
@@ -3554,7 +3554,7 @@ libraries:
             isConst: true
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Enum
+            superConstructorInvocation: Enum.new
     mixins:
       -
         id: mixin_1
@@ -5125,7 +5125,7 @@ libraries:
             isConst: false
             isFactory: false
             redirectedConstructor: null
-            superConstructorInvocation: Object
+            superConstructorInvocation: Object.new
         methods:
 
         fields:

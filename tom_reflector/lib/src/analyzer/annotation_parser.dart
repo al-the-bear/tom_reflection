@@ -1,5 +1,5 @@
 import 'package:analyzer/dart/element/element.dart';
-import 'package:tom_reflector_model/tom_reflector_model.dart';
+import 'package:tom_reflector_model/tom_reflector_model.dart' hide Element;
 
 /// Parses analyzer annotations into model representations.
 class AnnotationParser {
@@ -19,7 +19,9 @@ class AnnotationParser {
 
   AnnotationInfo _parse(ElementAnnotation annotation) {
     final element = annotation.element;
-    final name = element?.displayName ?? annotation.toSource();
+    final name = element == null
+        ? annotation.toSource()
+        : _sourceName(element);
     // In analyzer 8.x, source is on the fragment, not the element
     final libraryUri = element?.library?.firstFragment.source.uri.toString();
     final qualifiedName = libraryUri == null ? name : '$libraryUri.$name';
@@ -28,6 +30,19 @@ class AnnotationParser {
       name: name,
       qualifiedName: qualifiedName,
     );
+  }
+
+  /// The name as the source writes it. Analyzer 14 displays an unnamed
+  /// constructor as `Entity.new`, which `@Entity()` never says.
+  String _sourceName(Element element) {
+    if (element is! ConstructorElement) return element.displayName;
+    final className = element.enclosingElement.displayName;
+    final constructorName = element.name;
+    return constructorName == null ||
+            constructorName.isEmpty ||
+            constructorName == 'new'
+        ? className
+        : '$className.$constructorName';
   }
 
   bool _isDeprecated(AnnotationInfo info) {

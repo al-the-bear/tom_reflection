@@ -275,6 +275,51 @@ void main() {
         await tempDir.delete(recursive: true);
       }
     });
+
+    test('REF-EXE-5: an explicit --barrel runs without a reflector section',
+        () async {
+      // Skipping a project without a `tom_reflector:` section is right for a
+      // scan; with `--barrel` the caller named the project's input, and a
+      // silent success that writes nothing hides that nothing happened.
+      final tempDir = await createWorkspaceTempDir('reflector_barrel_');
+      try {
+        await File(p.join(tempDir.path, 'pubspec.yaml')).writeAsString(
+          'name: ref_barrel_test\nversion: 1.0.0\n'
+          'environment:\n  sdk: ^3.0.0\n',
+        );
+        await File(p.join(tempDir.path, 'buildkit.yaml'))
+            .writeAsString('tom_analyzer:\n  barrels:\n    - lib/main.dart\n');
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .create(recursive: true);
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .writeAsString('library;\n\nclass Widget {}\n');
+        final pubGet = await Process.run(
+          Platform.resolvedExecutable,
+          ['pub', 'get'],
+          workingDirectory: tempDir.path,
+        );
+        expect(pubGet.exitCode, 0, reason: 'pub get: ${pubGet.stderr}');
+        final context = createTestContext(
+          path: tempDir.path,
+          executionRoot: tempDir.parent.path,
+        );
+
+        final result = await ReflectorExecutor().execute(
+          context,
+          const CliArgs(extraOptions: {
+            'barrel': 'lib/main.dart',
+            'output': 'lib/main.r.dart',
+          }),
+        );
+
+        expect(result.success, isTrue);
+        final output = File(p.join(tempDir.path, 'lib', 'main.r.dart'));
+        expect(output.existsSync(), isTrue);
+        expect(output.readAsStringSync(), contains('Widget'));
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+    });
   });
 
   // ===========================================================================
@@ -446,6 +491,58 @@ tom_reflector:
         expect(second, isNot(contains('main.r.dart')),
             reason: 'the output must not import or describe itself');
         expect(second, equals(first));
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('REF-IDEM-2: no run reflects another barrel\'s output', () async {
+      // A package with two barrels has two outputs; each run excluded only
+      // its own, so each reflected the other and the two never agreed.
+      final tempDir = await createWorkspaceTempDir('reflector_idem2_');
+      try {
+        await File(p.join(tempDir.path, 'pubspec.yaml')).writeAsString(
+          'name: ref_idem2_test\nversion: 1.0.0\n'
+          'environment:\n  sdk: ^3.0.0\n',
+        );
+        await File(p.join(tempDir.path, 'buildkit.yaml'))
+            .writeAsString('tom_reflector:\n  barrels:\n    - lib/main.dart\n');
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .create(recursive: true);
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .writeAsString('library;\n\nclass Widget {}\n');
+        await File(p.join(tempDir.path, 'lib', 'other.dart'))
+            .writeAsString('library;\n\nclass Gadget {}\n');
+        final pubGet = await Process.run(
+          Platform.resolvedExecutable,
+          ['pub', 'get'],
+          workingDirectory: tempDir.path,
+        );
+        expect(pubGet.exitCode, 0, reason: 'pub get: ${pubGet.stderr}');
+        final context = createTestContext(
+          path: tempDir.path,
+          executionRoot: tempDir.parent.path,
+        );
+        Future<void> reflect(String barrel) async {
+          final result = await ReflectorExecutor().execute(
+            context,
+            CliArgs(extraOptions: {'barrel': 'lib/$barrel.dart'}),
+          );
+          expect(result.success, isTrue);
+        }
+
+        await reflect('main');
+        await reflect('other');
+        await reflect('main');
+
+        final main =
+            File(p.join(tempDir.path, 'lib', 'main.r.dart')).readAsStringSync();
+        final other = File(p.join(tempDir.path, 'lib', 'other.r.dart'))
+            .readAsStringSync();
+        expect(main, isNot(contains('other.r.dart')));
+        expect(other, isNot(contains('main.r.dart')));
+        expect(main, equals(other),
+            reason: 'both describe the same package');
       } finally {
         await tempDir.delete(recursive: true);
       }

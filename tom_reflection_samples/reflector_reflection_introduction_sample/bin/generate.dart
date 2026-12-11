@@ -24,6 +24,9 @@ Future<void> main() async {
   final analysis = await TomAnalyzer().analyzeBarrel(
     barrelPath: barrel,
     workspaceRoot: projectRoot,
+    // The previous output is a library of the package too: left in, its
+    // globals would be reflected into the new one.
+    excludePaths: [output],
   );
   final model = ReflectionModel.fromAnalysis(analysis);
   final content = ReflectionGenerator().generate(model);

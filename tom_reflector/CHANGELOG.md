@@ -1,5 +1,34 @@
 ## Unreleased
 
+### Changed — analyzer 14 and tom_analyzer_shared 0.15.0
+
+- The package resolves `analyzer ^14.5.0` and `tom_analyzer_shared >=0.15.0`,
+  the releases the reflection generator takes, so a program that reaches both
+  engines resolves one analyzer. Class, enum and extension-type declarations
+  are named through `namePart.typeName`; `AnalyzerContextBuilder.build` no
+  longer takes `excludedPaths`, which analyzer 14's context collection dropped
+  and no caller passed.
+- An annotation is named as the source writes it. Analyzer 14 displays an
+  unnamed constructor as `Entity.new`, so `@Entity()` read `Entity.new`, and
+  everything matching annotations by name (the samples' `@Entity` lookups, the
+  model's JSON round trip) stopped finding it. `@Entity.named()` stays
+  `Entity.named`, a constant `@entity` stays `entity`.
+- Both generators' headers ignore `deprecated_member_use` and
+  `experimental_member_use` beside `type=lint`: a generated file mirrors the API
+  it reflects, and analyzer 14 marks much of its own API experimental
+  (`reflect_analyzer`'s output raised about 2,000 warnings).
+- The build examples' snapshots and outputs are regenerated on analyzer 14.
+
+### Fixed — `reflector --barrel` / `--entry` in a project without a `tom_reflector:` section
+
+- The reflector skipped every project without a `tom_reflector:` section of
+  `buildkit.yaml` and reported success, so `reflector --barrel lib/x.dart
+  --output lib/x.r.dart` wrote nothing there. A project is skipped only when the
+  command line names no input (`REF-EXE-5`).
+- `--output` and `--entry` are taken relative to the project, as `--barrel` is;
+  they were taken relative to the directory the tool started in, which is
+  another folder during a scan.
+
 ### Fixed — regeneration does not reflect its own previous output
 
 - The reflector analyzed every library of the package, so once
