@@ -196,12 +196,16 @@ enum ReflectionFileOutcome {
 /// With [dryRun] (and not [checkOnly]) the comparison is made the same way but
 /// reported as a preview: `Would create` / `Would update` and
 /// [ReflectionFileOutcome.wouldWrite], or [ReflectionFileOutcome.upToDate].
+///
+/// [quiet] (with [checkOnly]) compares without reporting: for a comparison
+/// that decides what to do rather than one whose answer is the run's verdict.
 ReflectionFileOutcome applyGeneratedOutput({
   required String outputPath,
   required String generatedSource,
   required bool checkOnly,
   bool dryRun = false,
   bool force = false,
+  bool quiet = false,
 }) {
   final output = File(outputPath);
 
@@ -231,7 +235,7 @@ ReflectionFileOutcome applyGeneratedOutput({
   }
 
   if (!output.existsSync()) {
-    stderr.writeln('  STALE (missing): $outputPath');
+    if (!quiet) stderr.writeln('  STALE (missing): $outputPath');
     return ReflectionFileOutcome.stale;
   }
 
@@ -239,7 +243,7 @@ ReflectionFileOutcome applyGeneratedOutput({
     return ReflectionFileOutcome.upToDate;
   }
 
-  stderr.writeln('  STALE (differs): $outputPath');
+  if (!quiet) stderr.writeln('  STALE (differs): $outputPath');
   return ReflectionFileOutcome.stale;
 }
 
@@ -1295,6 +1299,8 @@ class SegmentLinkSession {
           verbose: options.verbose,
           reflectionPackageName: options.packageName,
           checkOnly: true,
+          // Deciding whether to regenerate: the answer is no verdict.
+          quiet: true,
         ),
       );
     } on Object catch (e) {
@@ -1495,7 +1501,8 @@ String segmentSourcesHash(String projectRoot, List<String> files) {
 /// declared in the package, for every reflector that covers them and can
 /// have a segment, with classes of other packages referred to by `Type`.
 /// Both files go through [applyGeneratedOutput], so `--check` reports a
-/// stale or missing segment as it reports a stale seed.
+/// stale or missing segment as it reports a stale seed; [quiet] compares
+/// without reporting (see [applyGeneratedOutput]).
 Future<ReflectionSegmentOutcome> processReflectionSegment(
   String projectRoot,
   LibraryResolver resolver, {
@@ -1504,6 +1511,7 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
   bool checkOnly = false,
   bool dryRun = false,
   bool force = false,
+  bool quiet = false,
 }) async {
   final packageName = _getPackageName(projectRoot);
   try {
@@ -1575,6 +1583,7 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
           checkOnly: checkOnly,
           dryRun: dryRun,
           force: force,
+          quiet: quiet,
         ),
     };
     List<String> pathsWith(ReflectionFileOutcome outcome) => [

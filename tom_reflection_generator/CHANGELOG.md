@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.1
+
+### Fixed — a generation run reports no STALE for a segment it regenerates (reflection reflfmt1)
+
+- Whether a linked segment of another generator version still has the same
+  code is decided by a check-only comparison; that comparison printed
+  `STALE (differs)` for the segment's files, in a generation run that then
+  regenerated them. Read by a person, or by a tool that collects `STALE`
+  lines (tom_core's seed sweep with `--regenerate`), it was a false verdict.
+  The comparison is quiet now: `applyGeneratedOutput` and
+  `processReflectionSegment` take `quiet` (RGKEEP-8).
+
 ## 1.17.0
 
 ### Changed — the generator lays out its output itself; no formatter (reflection reflfmt1)

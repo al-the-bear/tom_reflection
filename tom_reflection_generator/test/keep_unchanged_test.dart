@@ -7,7 +7,7 @@
 /// A generator release is simulated by writing an old `generatorVersion`
 /// into a segment's manifest.
 ///
-/// Test IDs: RGKEEP-1..7.
+/// Test IDs: RGKEEP-1..8.
 library;
 
 import 'dart:io';
@@ -237,6 +237,30 @@ void main() {
         expect(versionIn(manifestFile(dir.path, package)), oldVersion);
         expect(modified(segmentFile(dir.path, package)), DateTime(2020));
       }
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('RGKEEP-8: a generation run that regenerates a linked segment of '
+        'another version with other code reports no STALE: the comparison '
+        'that decides it is no verdict [2026-12-11]', () async {
+      final app = p.join(dir.path, 'link_app');
+      expect((await generateSeed(app, 'main.dart')).failedCount, 0);
+      ageSegment(dir.path, 'link_left');
+      final segment = File(segmentFile(dir.path, 'link_left'));
+      segment.writeAsStringSync('${segment.readAsStringSync()}\n');
+
+      final run = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        p.join(Directory.current.path, 'bin', 'tom_reflection_generator.dart'),
+        'bin/main.dart',
+      ], workingDirectory: app);
+      final output = '${run.stdout}${run.stderr}';
+      expect(run.exitCode, 0, reason: output);
+      expect(
+        output,
+        contains('Regenerating the reflection segment of link_left'),
+      );
+      expect(output, isNot(contains('STALE')));
+      expect(versionIn(manifestFile(dir.path, 'link_left')), isNot(oldVersion));
     }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }
