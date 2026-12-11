@@ -6,8 +6,8 @@ Tom additions, each a test file with its committed `*.reflection.dart`.
 
 ## Summary
 
-Measured on 2026-12-09 with `tom_reflection` 1.2.0 and
-`tom_reflection_generator` 1.13.3:
+Measured on 2026-12-11 with `tom_reflection` 1.2.0 and
+`tom_reflection_generator` 1.17.1:
 
 | Metric | Value |
 | ------ | ----- |
