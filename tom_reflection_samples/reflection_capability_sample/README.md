@@ -72,12 +72,11 @@ never a wrong-but-quiet result.
 
 ## 2. Project layout
 
-```
+```text
 reflection_capability_sample/
-  pubspec.yaml                 depends on tom_reflection (runtime) +
-                               tom_reflection_generator (dev, generates code)
-  build.yaml                   tells build_runner to generate for example/**/main.dart
-  reflection_generation.sh     one-liner to regenerate the mirror data
+  pubspec.yaml                 depends on tom_reflection (runtime)
+  buildkit.yaml                tom_reflection_generator: section, generate_for
+                               example/**/main.dart (buildkit :reflectiongenerator)
   analysis_options.yaml        package:lints/recommended.yaml
   lib/
     domain.dart                four reflectors + their annotated classes
@@ -395,22 +394,24 @@ a default.
 There are two ways to reach "emit everything":
 
 1. **Declare the full capability set**, as `allCapabilitiesReflector` does above.
-   Portable: it works through `build_runner` and is what this sample uses.
+   Portable: it lives in the source, so every generator run honours it, and it
+   is what this sample uses.
 2. **Pass `--useAllCapabilities` to the generator.** This makes the generator
    *ignore* whatever the reflector declares and emit data for every capability —
    so even a reflector that declares only `instanceInvokeCapability` ends up with
    full reflection at runtime.
 
 The second is a property of the **generator invocation**, not of the source. It is
-exposed by the standalone `tom_reflection_generator` CLI:
+a command-line flag of the generator, or the `use_all_capabilities: true` key of
+the `tom_reflection_generator:` section in `buildkit.yaml`:
 
 ```bash
-dart run tom_reflection_generator example/**/main.dart --useAllCapabilities
+buildkit :reflectiongenerator --useAllCapabilities
 ```
 
-The `build_runner` builder does **not** surface this flag, so a `build.yaml`-driven
-project (like this sample) cannot switch it on — which is why scenario 4 reaches
-the full set the portable way, by declaring it. The end state is identical:
+This sample leaves the switch off, so any other run of the generator over the
+same sources produces the same files — which is why scenario 4 reaches the full
+set the portable way, by declaring it. The end state is identical:
 maximal generated code. Reach for either only when you genuinely need open-ended
 reflection (a generic serializer over arbitrary types, say) and have accepted the
 size cost.
@@ -467,10 +468,14 @@ Regenerate when you change members, types, capabilities or annotations — **not
 when you only edit a method body.
 
 ```bash
-./reflection_generation.sh
-# which is just:
-dart run build_runner build
+buildkit :reflectiongenerator
+# check that the committed files are current, writing nothing:
+buildkit :reflectiongenerator --check
 ```
+
+`buildkit :reflectiongenerator` runs the `reflectiongenerator` with the
+`tom_reflection_generator:` section of this package's `buildkit.yaml`; an output
+whose code is unchanged is not rewritten.
 
 Then re-run `dart run bin/run_example.dart` and commit the regenerated files
 alongside the source change. Treat the generated files as outputs: never edit them

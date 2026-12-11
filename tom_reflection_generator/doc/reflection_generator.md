@@ -95,8 +95,8 @@ match what the generator would emit for its source?**
 # Verify this project's committed output
 dart run tom_reflection_generator --check
 
-# Or through the project's own script
-./reflection_generation.sh --check
+# Or through buildkit
+buildkit :reflectiongenerator --check
 ```
 
 Everything up to the final write is an ordinary run — same resolver, same

@@ -21,8 +21,9 @@
 /// This suite pins the source route, which is the one a self-contained fixture
 /// can exercise. The summary route has no cheap unit-level fixture — it needs a
 /// dependency package that the cache stage has actually summarised — and is
-/// guarded end to end by `tom_flutter_form_test/reflection_generation.sh
-/// --check`, which fails naming the file when the committed mirror drifts.
+/// guarded end to end by `buildkit :reflectiongenerator --check` in
+/// tom_flutter_form_test, which fails naming the file when the committed mirror
+/// drifts.
 library;
 
 import 'dart:io';

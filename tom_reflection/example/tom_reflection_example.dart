@@ -8,9 +8,11 @@
 /// This example demonstrates how to use the tom_reflection package
 /// for runtime reflection in Dart.
 ///
-/// To generate the reflection code, run from the tom_reflection directory:
+/// To generate the reflection code, run from the tom_reflection directory
+/// (the `reflectiongenerator` binary; `buildkit :reflectiongenerator` reads the
+/// target from `buildkit.yaml`):
 /// ```bash
-/// dart run tom_reflection_generator example/tom_reflection_example.dart
+/// reflectiongenerator example/tom_reflection_example.dart
 /// ```
 ///
 /// Then run this example:

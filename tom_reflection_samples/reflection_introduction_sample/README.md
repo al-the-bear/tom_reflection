@@ -62,12 +62,11 @@ serializers, dependency injection, form binders, and object inspectors.
 
 ## 2. Project layout
 
-```
+```text
 reflection_introduction_sample/
-  pubspec.yaml                 depends on tom_reflection (runtime) +
-                               tom_reflection_generator (dev, generates code)
-  build.yaml                   tells build_runner to generate for example/**/main.dart
-  reflection_generation.sh     one-liner to regenerate the mirror data
+  pubspec.yaml                 depends on tom_reflection (runtime)
+  buildkit.yaml                tom_reflection_generator: section, generate_for
+                               example/**/main.dart (buildkit :reflectiongenerator)
   analysis_options.yaml        package:lints/recommended.yaml
   lib/
     domain.dart                the reflector + the annotated User / Order classes
@@ -129,9 +128,9 @@ exits `1` — which is what makes it usable as a smoke test in CI.
 
 Runtime reflection here is a three-beat cycle:
 
-```
+```text
    ┌─ annotate ─────────┐   ┌─ generate ──────────┐   ┌─ reflect ───────────┐
-   │ @introReflector    │   │ build_runner reads  │   │ initializeReflection│
+   │ @introReflector    │   │ the generator reads │   │ initializeReflection│
    │ class User { … }   │ → │ the annotations and │ → │ reflector.reflect(o)│
    │ (in domain.dart)   │   │ emits the mirror    │   │ → mirror.invoke(…)  │
    └────────────────────┘   │ data (*.reflection) │   └─────────────────────┘
@@ -141,7 +140,7 @@ Runtime reflection here is a three-beat cycle:
 1. **Annotate.** You mark classes with a `const` reflector instance
    (`@introReflector`). The reflector declares *capabilities* — the operations
    you want to be able to perform.
-2. **Generate.** `build_runner` (driving `tom_reflection_generator`) scans your
+2. **Generate.** The `reflectiongenerator` (`buildkit :reflectiongenerator`) scans your
    entry points, finds the annotated classes, and writes a `*.reflection.dart`
    holding exactly the mirror data the declared capabilities require.
 3. **Reflect.** At runtime you call `initializeReflection()` once (it wires the
@@ -254,17 +253,13 @@ files sit next to each scenario's `main.dart`. The generator starts at each entr
 point, walks its import graph, finds the `@introReflector` classes reachable from
 there, and writes the mirror data into a sibling `main.reflection.dart`.
 
-[`build.yaml`](build.yaml) points the builder at the entry points:
+The `tom_reflection_generator:` section of [`buildkit.yaml`](buildkit.yaml)
+points the generator at the entry points:
 
 ```yaml
-targets:
-  $default:
-    builders:
-      tom_reflection_generator:reflection_generator:
-        generate_for:
-          - example/**/main.dart
-        options:
-          formatted: true
+tom_reflection_generator:
+  generate_for:
+    - example/**/main.dart
 ```
 
 Each scenario then imports its generated file and calls the `initializeReflection()`
@@ -447,10 +442,14 @@ the reflected classes. Regenerate when you change members, types, capabilities o
 annotations — **not** when you only edit a method body.
 
 ```bash
-./reflection_generation.sh
-# which is just:
-dart run build_runner build
+buildkit :reflectiongenerator
+# check that the committed files are current, writing nothing:
+buildkit :reflectiongenerator --check
 ```
+
+`buildkit :reflectiongenerator` runs the `reflectiongenerator` with the
+`tom_reflection_generator:` section of this package's `buildkit.yaml`; an output
+whose code is unchanged is not rewritten.
 
 Then re-run `dart run bin/run_example.dart` and commit the regenerated files
 alongside the source change. Treat the generated files as outputs: never edit

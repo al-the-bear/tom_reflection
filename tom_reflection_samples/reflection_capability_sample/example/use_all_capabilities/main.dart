@@ -9,9 +9,10 @@
 // Relationship to `--useAllCapabilities`: the generator also offers a
 // `--useAllCapabilities` flag that emits data for every capability *regardless*
 // of what the reflector declares — the generator-side way to reach this same
-// "emit everything" state without listing capabilities. That flag is exposed by
-// the standalone CLI, not the build_runner builder this sample uses, so here we
-// reach the full set the portable way: by declaring it. Either way the cost is
+// "emit everything" state without listing capabilities. That flag (or
+// `use_all_capabilities: true` in buildkit.yaml) applies to every seed of the
+// package, so here we reach the full set for this one reflector the portable
+// way: by declaring it. Either way the cost is
 // the same — maximal generated code — which is exactly why a tight capability
 // set is the default advice.
 import 'package:reflection_capability_sample/domain.dart';

@@ -5,3 +5,7 @@ project_id: RFLT
 description: >-
   Reflection test project.
 license: BSD-3-Clause
+
+tom_reflection_generator:
+  generate_for:
+    - test/**_test.dart

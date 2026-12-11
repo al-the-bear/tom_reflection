@@ -70,13 +70,17 @@ testkit :test --test-args="--name 'capabilit'"
 ## Regenerating the fixtures
 
 The committed `*_test.reflection.dart` files are **build outputs** — never
-hand-edit them. Regenerate via `build_runner`, configured by this package's
-`build.yaml` (which generates for `test/**_test.dart`):
+hand-edit them. Regenerate with `buildkit :reflectiongenerator`, configured by
+the `tom_reflection_generator:` section of this package's `buildkit.yaml` (which
+generates for `test/**_test.dart`); an output whose code is unchanged is not
+rewritten:
 
 ```bash
-dart run build_runner build --delete-conflicting-outputs
-# or via the standalone CLI:
-reflectiongenerator build "test/**_test.dart"
+buildkit :reflectiongenerator
+# or the generator directly, in this package:
+reflectiongenerator
+# check that the committed outputs are current, writing nothing:
+buildkit :reflectiongenerator --check
 ```
 
 > **Regenerate only on signature changes.** Touching a fixture's *body* does not
@@ -95,7 +99,7 @@ regression.
 ```text
 test/<name>_test.dart              fixture source: reflector + annotated classes + assertions
 test/<name>_test.reflection.dart   committed expected generator output (regenerated, not edited)
-build.yaml                         generate_for: test/**_test.dart  → *.reflection.dart
+buildkit.yaml                      tom_reflection_generator: generate_for: test/**_test.dart  → *.reflection.dart
 ```
 
 There are no library files under `lib/`; the package exists purely to exercise

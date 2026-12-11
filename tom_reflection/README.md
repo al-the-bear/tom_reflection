@@ -52,31 +52,35 @@ dependencies:
   tom_reflection: ^1.2.0
 
 dev_dependencies:
-  build_runner: ^2.4.0
-  tom_reflection_generator: ^1.1.1
+  tom_reflection_generator: ^1.14.2
 ```
 
 Or:
 
 ```bash
 dart pub add tom_reflection
-dart pub add --dev build_runner tom_reflection_generator
+dart pub add --dev tom_reflection_generator
 ```
 
 **SDK:** Dart `^3.9.0`. The generator is a dev-only dependency — your shipped
-package depends on `tom_reflection` alone.
+package depends on `tom_reflection` alone. It provides the command-line
+generator `reflectiongenerator`; in a Tom workspace, `buildkit :reflectiongenerator`
+runs it.
 
-Configure which files to generate reflection for via `build.yaml`:
+Configure which entry points to generate reflection for in the
+`tom_reflection_generator:` section of the package's `buildkit.yaml`:
 
 ```yaml
-targets:
-  $default:
-    builders:
-      tom_reflection_generator:
-        generate_for:
-          - lib/**.dart
-          - example/**.dart
+tom_reflection_generator:
+  generate_for:
+    - example/**/main.dart
 ```
+
+Optional keys: `reflection_segment`, `use_all_capabilities`, `package` and
+`extension`. Run `reflectiongenerator` (or `buildkit :reflectiongenerator`) in
+the package to generate; an output whose code is unchanged is not rewritten.
+`--check` regenerates in memory and fails, naming the file, when a committed
+`*.reflection.dart` is stale; it writes nothing.
 
 ## Features
 

@@ -2,3 +2,7 @@
 # buildkit configuration of reflection_introduction_sample
 
 project_id: RFLINSAM
+
+tom_reflection_generator:
+  generate_for:
+    - example/**/main.dart

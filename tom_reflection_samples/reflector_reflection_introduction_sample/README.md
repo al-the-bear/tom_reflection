@@ -636,7 +636,7 @@ mirror-based fork of `reflectable`:
 
 | | Engine 1 — `tom_reflection` | Engine 2 codegen — `tom_reflector` (this) |
 | --- | --- | --- |
-| When the model is built | At build time, via `build_runner` | At build time, via the generator script |
+| When the model is built | At build time, via the `reflectiongenerator` (`buildkit :reflectiongenerator`) | At build time, via the generator script |
 | Output file | `*.reflection.dart` | `*.r.dart` |
 | API shape | Mirrors (`reflect(obj).invoke(...)`) | Descriptors (`findClass(...).invoke(...)`) |
 | Lineage | Derived from `reflectable` | Original work |

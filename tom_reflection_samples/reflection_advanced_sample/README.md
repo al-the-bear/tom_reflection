@@ -73,12 +73,11 @@ works for any annotated class — no hand-written `toMap`/`fromMap` per type.
 
 ## 2. Project layout
 
-```
+```text
 reflection_advanced_sample/
-  pubspec.yaml                 depends on tom_reflection (runtime) +
-                               tom_reflection_generator (dev, generates code)
-  build.yaml                   tells build_runner to generate for example/**/main.dart
-  reflection_generation.sh     one-liner to regenerate the mirror data
+  pubspec.yaml                 depends on tom_reflection (runtime)
+  buildkit.yaml                tom_reflection_generator: section, generate_for
+                               example/**/main.dart (buildkit :reflectiongenerator)
   analysis_options.yaml        package:lints/recommended.yaml
   lib/
     domain.dart                the reflector + all annotated classes
@@ -503,10 +502,14 @@ the reflected classes. Regenerate when you change members, types, capabilities o
 annotations — **not** when you only edit a method body.
 
 ```bash
-./reflection_generation.sh
-# which is just:
-dart run build_runner build
+buildkit :reflectiongenerator
+# check that the committed files are current, writing nothing:
+buildkit :reflectiongenerator --check
 ```
+
+`buildkit :reflectiongenerator` runs the `reflectiongenerator` with the
+`tom_reflection_generator:` section of this package's `buildkit.yaml`; an output
+whose code is unchanged is not rewritten.
 
 Then re-run `dart run bin/run_example.dart` and commit the regenerated files
 alongside the source change. Treat the generated files as outputs: never edit them

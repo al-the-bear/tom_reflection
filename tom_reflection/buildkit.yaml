@@ -6,3 +6,7 @@ natures: [tom-framework]
 description: >-
   Runtime reflection library.
 license: BSD-3-Clause
+
+tom_reflection_generator:
+  generate_for:
+    - example/tom_reflection_example.dart

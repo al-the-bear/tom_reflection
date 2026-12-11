@@ -223,7 +223,7 @@ the result with what is committed, instead of overwriting it.
 
 ```bash
 dart run tom_reflection_generator --check      # this project
-./reflection_generation.sh --check             # same, via the project's script
+buildkit :reflectiongenerator --check          # same, through buildkit
 ```
 
 It exits non-zero and names every file that differs or is missing, and modifies
