@@ -102,9 +102,9 @@ abstract final class TimingPhase {
   /// The report order.
   static const order = <String>[
     pubCachePreflight,
+    targetCollection,
     dependencyResolution,
     summaryCacheStage,
-    targetCollection,
     analysisContextCreation,
     entryPointResolution,
     reflectionUseCheck,

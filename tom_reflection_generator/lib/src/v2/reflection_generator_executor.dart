@@ -118,6 +118,14 @@ class ReflectionGeneratorExecutor extends CommandExecutor {
         return ItemResult.success(path: projectPath, name: context.name);
       }
 
+      if (result.hasMissingTargets) {
+        return ItemResult.failure(
+          path: projectPath,
+          name: context.name,
+          error: 'Target not found: ${result.missingTargets.join(', ')}',
+        );
+      }
+
       if (result.hasPubCacheProblem) {
         return ItemResult.failure(
           path: projectPath,

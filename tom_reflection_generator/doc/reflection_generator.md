@@ -47,7 +47,10 @@ reflectiongenerator "lib/**/*.dart"
 ```
 
 Targets on the command line replace the configured ones; the package's
-reflection segment is still written when it has one.
+reflection segment is still written when it has one. There are no subcommands: a
+target that is neither a glob nor an existing file or directory (`build`, a
+mistyped path) fails the run with `Target not found` and exit code 1, before
+anything is analyzed.
 
 ### Command Line Options
 

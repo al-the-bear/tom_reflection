@@ -5,9 +5,9 @@
 /// Shared reflection-generation pipeline.
 ///
 /// This is the single implementation of the "generate `.reflection.dart` for a
-/// set of targets rooted at a project" flow. Both the standalone CLI
-/// (`lib/src/cli/runner.dart`) and the buildkit-nestable tool executor
-/// (`lib/src/v2/...`) call into this module so there is exactly one copy of the
+/// set of targets rooted at a project" flow. The command line's executor
+/// (`lib/src/v2/reflection_generator_executor.dart`, standalone and nested
+/// under buildkit) calls into this module, so there is exactly one copy of the
 /// summary-cache → resolver → collect → process pipeline.
 library;
 
@@ -257,6 +257,7 @@ class ReflectionGenerationResult {
     this.cacheStatusShown = false,
     this.noFilesMatched = false,
     this.severeCount = 0,
+    this.missingTargets = const [],
   });
 
   /// Number of files for which reflection was generated.
@@ -316,6 +317,14 @@ class ReflectionGenerationResult {
   /// Independent of [hasFailures]: a crash and a stale output are different
   /// faults with different remedies, and a run can produce both.
   bool get hasStaleOutputs => staleCount > 0;
+
+  /// The targets, as given, that are neither a glob nor an existing file or
+  /// directory. Nothing was generated: the run stops before any analysis, so
+  /// a mistyped target (or a command such as `build`, which this tool does
+  /// not have) fails instead of reading as a successful run.
+  final List<String> missingTargets;
+
+  bool get hasMissingTargets => missingTargets.isNotEmpty;
 }
 
 /// Runs the full reflection-generation pipeline for [targets] (files,
@@ -406,6 +415,39 @@ Future<ReflectionGenerationResult> _generateReflection(
     }
   }
 
+  // The targets are collected before the resolver exists because the
+  // resolver has to be told about them: see `targetFiles` on
+  // `StandaloneLibraryResolver.create` — a target the analysis options exclude
+  // is otherwise in no analysis context. And before the summary stage, so a
+  // target that names nothing fails before the run spends time on it.
+  final missingTargets = <String>[];
+  final filesToProcess = timedPhaseSync(
+    TimingPhase.targetCollection,
+    () => collectTargetFiles(
+      projectRoot: root,
+      targets: targets,
+      allMode: options.allMode,
+      verbose: options.verbose,
+      notFound: missingTargets,
+    ),
+  );
+  if (missingTargets.isNotEmpty && !options.showCacheStatus) {
+    for (final target in missingTargets) {
+      stderr.writeln('Target not found: $target');
+    }
+    stderr.writeln(
+      'A target is a file, a directory (with --all) or a glob. Without '
+      'targets the generator takes those its configuration names '
+      '(buildkit.yaml tom_reflection_generator: or build.yaml generate_for).',
+    );
+    await logSubscription.cancel();
+    return ReflectionGenerationResult(
+      processedCount: 0,
+      skippedCount: 0,
+      missingTargets: missingTargets,
+    );
+  }
+
   // Summary caching stage.
   List<String>? summaryPaths;
   String? sdkSummaryPath;
@@ -437,20 +479,6 @@ Future<ReflectionGenerationResult> _generateReflection(
       );
     }
   }
-
-  // The targets are collected before the resolver exists because the
-  // resolver has to be told about them: see `targetFiles` on
-  // `StandaloneLibraryResolver.create` — a target the analysis options exclude
-  // is otherwise in no analysis context.
-  final filesToProcess = timedPhaseSync(
-    TimingPhase.targetCollection,
-    () => collectTargetFiles(
-      projectRoot: root,
-      targets: targets,
-      allMode: options.allMode,
-      verbose: options.verbose,
-    ),
-  );
 
   final segmentSources = options.segment
       ? segmentSourceFiles(root)
@@ -692,11 +720,15 @@ void Function(String message)? _summaryStageLog() {
 /// Each target may be a glob pattern, a directory (processed recursively only
 /// when [allMode] is set), or an individual file. Generated outputs
 /// (`.reflection.dart`, `.g.dart`) are always excluded.
+///
+/// A target that is neither a glob nor an existing file or directory names
+/// nothing: it is added to [notFound] when given, else reported as a warning.
 Set<String> collectTargetFiles({
   required String projectRoot,
   required List<String> targets,
   bool allMode = false,
   bool verbose = false,
+  List<String>? notFound,
 }) {
   final filesToProcess = <String>{};
 
@@ -731,6 +763,8 @@ Set<String> collectTargetFiles({
         if (_isGeneratableDart(normalizedTarget)) {
           filesToProcess.add(normalizedTarget);
         }
+      } else if (notFound != null) {
+        notFound.add(target);
       } else {
         print('Warning: Target not found: $target');
       }

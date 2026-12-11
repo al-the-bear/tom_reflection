@@ -273,42 +273,17 @@ class StandaloneLibraryResolver implements LibraryResolver {
 
 **Challenge:** The standard `AnalysisContextCollection` doesn't directly support `externalSummaries`. We need to use the lower-level `ContextBuilderImpl.createContext()` API or `createAnalysisDriver()` from `build_resolvers.dart`.
 
-#### 3.2 Modify CLI Runner
+#### 3.2 The Summary Stage in the Generation Pipeline
 
-**File:** `lib/src/cli/runner.dart`
+**File:** `lib/src/generation/reflection_generation.dart`
 
-Add pre-generation stage:
-
-```dart
-Future<void> _runGenerateMode(List<String> args) async {
-  // ... existing code ...
-  
-  // New: Summary cache stage
-  final cacheManager = SummaryCacheManager(projectRoot);
-  final depResolver = DependencyResolver();
-  
-  final dependencies = await depResolver.resolveVersionedDependencies(projectRoot);
-  final summaryGenerator = SummaryGenerator(cacheManager);
-  
-  await summaryGenerator.generateMissingSummaries(
-    dependencies.where((d) => d.isCacheable).toList(),
-    onProgress: (pkg, current, total) {
-      print('Generating summary ($current/$total): $pkg');
-    },
-  );
-  
-  // Load summaries for analysis
-  final summaryStore = await cacheManager.loadSummaries(dependencies);
-  
-  // Create resolver with summaries
-  final resolver = await StandaloneLibraryResolver.create(
-    projectRoot,
-    externalSummaries: summaryStore,
-  );
-  
-  // ... continue with generation ...
-}
-```
+`generateReflection` runs the summary stage before it creates the resolver:
+`runSummaryCacheStage` (from `tom_analyzer_shared`, re-exported by this
+package's `summary.dart`) resolves the project's dependencies, generates the
+summaries that are missing and answers their paths, which
+`StandaloneLibraryResolver.create` takes as `librarySummaryPaths` and
+`sdkSummaryPath`. The `reflectiongenerator` command line and
+`buildkit :reflectiongenerator` both run this pipeline.
 
 #### 3.3 Add CLI Options
 

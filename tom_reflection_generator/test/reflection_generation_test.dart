@@ -80,6 +80,23 @@ void main() {
       );
       expect(withAll, contains(p.normalize(src.path)));
     });
+
+    test('hands a target that names nothing to notFound', () {
+      final libDir = Directory(p.join(tempDir.path, 'lib'))..createSync();
+      final src = File(p.join(libDir.path, 'a.dart'))
+        ..writeAsStringSync('class A {}');
+      final missing = p.join(libDir.path, 'missing.dart');
+      final notFound = <String>[];
+
+      final files = collectTargetFiles(
+        projectRoot: tempDir.path,
+        targets: [src.path, missing, 'build'],
+        notFound: notFound,
+      );
+
+      expect(files, {p.normalize(src.path)});
+      expect(notFound, [missing, 'build']);
+    });
   });
 
   group('findProjectRoot', () {

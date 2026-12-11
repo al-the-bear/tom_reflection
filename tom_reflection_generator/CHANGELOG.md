@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.16.0
+
+### Changed — one command line; a target that names nothing fails (reflection rgcli1)
+
+- A target that is neither a glob nor an existing file or directory fails the
+  run with `Target not found: <target>` and exit code 1, before the summary
+  stage; it used to print a warning, generate nothing and exit 0, so a
+  mistyped path read as success in a script. `collectTargetFiles` takes an
+  optional `notFound` list; `ReflectionGenerationResult.missingTargets` names
+  them.
+- The legacy runner (`lib/src/cli/runner.dart`) and its `build` / `generate`
+  commands are gone. The `reflectiongenerator` command line
+  (`dart run tom_reflection_generator`) has no subcommands: generating from the
+  configuration is the command without targets, and `build` is now a target
+  that names nothing. `runReflectionGenerator` (in
+  `reflection_generator_v2.dart`) runs the command line from code;
+  `runReflectionGeneratorCli` (`cli.dart`) runs it too and is deprecated,
+  removed in the next major version.
+- The target-collection timing phase is reported before the summary stage,
+  where it now runs.
+- `doc/reflectiongenerator_user_reference.md` § 9.2 shows
+  `runReflectionGenerator`; the targets sections say that there are no
+  subcommands. `test/cli_documented_commands_test.dart` runs the documented
+  command lines through the package's own bin.
+
 ## 1.15.0
 
 ### Changed — the output is always formatted (build_tom reflbin4)

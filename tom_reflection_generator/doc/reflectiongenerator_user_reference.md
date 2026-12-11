@@ -84,6 +84,12 @@ reflectiongenerator "lib/**/*.dart"
 reflectiongenerator "lib/**/*.dart" "test/**_test.dart"
 ```
 
+There are no subcommands: every argument that is not an option is a target. A
+target that is neither a glob nor an existing file or directory fails the run
+with `Target not found: <target>` and exit code 1, before anything is analyzed
+or written. A word such as `build` is such a target: generating from the
+configuration is the command without targets.
+
 ### Glob Pattern Examples
 
 | Pattern | Matches |
@@ -356,15 +362,21 @@ Future<void> main() async {
 
 ### 9.2 Running the CLI from Code
 
-A tool that drives the generator the way the command line does calls the CLI
-entry point with the same arguments:
+A tool that drives the generator the way the command line does calls
+`runReflectionGenerator` with the same arguments and answers whether it
+succeeded:
 
 ```dart
-import 'package:tom_reflection_generator/cli.dart';
+import 'dart:io';
 
-Future<void> main() async {
-  await runReflectionGeneratorCli(['build']);
-}
+import 'package:tom_build_base/tom_build_base_v2.dart'
+    show runWithConsoleMarkdown;
+import 'package:tom_reflection_generator/reflection_generator_v2.dart';
+
+Future<void> main() => runWithConsoleMarkdown(() async {
+  // No targets: generate what the project's configuration names.
+  if (!await runReflectionGenerator(const [])) exitCode = 1;
+});
 ```
 
 buildkit runs the generator as a nested tool; see the buildkit user guide.

@@ -13,5 +13,6 @@ library;
 
 export 'src/v2/reflection_generator_executor.dart'
     show ReflectionGeneratorExecutor, createReflectionGeneratorExecutors;
+export 'src/v2/reflection_generator_main.dart' show runReflectionGenerator;
 export 'src/v2/reflection_generator_tool.dart'
     show reflectionGeneratorOptions, reflectionGeneratorTool;

@@ -9,23 +9,13 @@ library;
 import 'dart:io';
 
 import 'package:tom_build_base/tom_build_base_v2.dart';
-import 'package:tom_reflection_generator/src/v2/reflection_generator_executor.dart';
-import 'package:tom_reflection_generator/src/v2/reflection_generator_tool.dart';
+import 'package:tom_reflection_generator/src/v2/reflection_generator_main.dart';
 
 // Inside the shared console-markdown zone (tom_build_base), as buildkit and
 // testkit run: output renders the same, and a reader that stops early
 // (`| head -1`) ends the run quietly instead of with an unhandled EPIPE.
 Future<void> main(List<String> args) => runWithConsoleMarkdown(() async {
-  final runner = ToolRunner(
-    tool: reflectionGeneratorTool,
-    executors: <String, CommandExecutor>{
-      'default': ReflectionGeneratorExecutor(),
-    },
-  );
-
-  final result = await runner.run(args);
-
-  if (!result.success) {
+  if (!await runReflectionGenerator(args)) {
     exitCode = 1;
   }
 });
