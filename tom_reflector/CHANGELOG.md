@@ -1,4 +1,19 @@
+# Changelog
+
 ## Unreleased
+
+### Added — the reflection repository's SCC45 resolution guard
+
+- `test/scc45_resolution_guard_test.dart` walks every package under
+  `tom_ai/reflection`, fixtures and samples included, and fails when a lock
+  resolves a `tom_*` package behind a version already in the pub cache
+  (F-SCC45-2), resolves a direct dependency from a path the pubspec does not
+  declare (F-SCC45-1), or when an engine-1 sample declares a `tom_reflection` or
+  `tom_reflection_generator` floor below the cached release (F-SCC45-4). Its
+  exception and held-back lists are empty, and F-SCC45-3 / F-SCC45-5 fail an
+  entry that no longer holds anything back. The repository's own copy of the
+  d4rt repository's guard; `_bin/check_frozen_locks.py tom_ai/reflection` asks
+  the same read-only.
 
 ### Changed — analyzer 14 and tom_analyzer_shared 0.15.0
 

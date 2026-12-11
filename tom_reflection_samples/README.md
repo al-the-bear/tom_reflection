@@ -13,7 +13,7 @@ Seven runnable sample projects with long-form tutorials, ordered beginner →
 advanced. Engine 1 (runtime mirrors) first, then engine 2 (build-time model).
 
 | Sample | Engine | Demonstrates |
-|--------|--------|--------------|
+| ------ | ------ | ------------ |
 | [`reflection_introduction_sample`](reflection_introduction_sample/README.md) | 1 | Annotate → generate → reflect → invoke; read a getter. |
 | [`reflection_advanced_sample`](reflection_advanced_sample/README.md) | 1 | Declarations, `newInstance`, static members, type relations, generics & mixins. |
 | [`reflection_capability_sample`](reflection_capability_sample/README.md) | 1 | How capabilities gate generated code; minimal vs `useAllCapabilities`; pattern capabilities. |
@@ -34,7 +34,7 @@ are one hop up: engine 1 → [`tom_reflection`](../tom_reflection/README.md) /
 Each sample is a standalone `publish_to: none` Dart project that follows the
 same shape (mirroring the D4rt sample exemplar):
 
-```
+```text
 <sample_name>/
   pubspec.yaml            # deps on the relevant reflection package(s)
   analysis_options.yaml   # package:lints/recommended.yaml
@@ -43,9 +43,12 @@ same shape (mirroring the D4rt sample exemplar):
   example/<scenario>/…    # one sub-dir per scenario, each with its own main.dart
 ```
 
-Engine-1 samples depend on the published `tom_reflection` (`^1.0.1`) plus the
-`tom_reflection_generator` (`^1.1.1`) build step; engine-2 samples depend on the
-in-workspace `tom_reflector` by path.
+Engine-1 samples depend on the published `tom_reflection` (`>=1.2.0`); their
+`*.reflection.dart` files come from the `reflectiongenerator` binary, configured
+in each sample's `buildkit.yaml` (`tom_reflection_generator:` section), not from
+a dependency. Engine-2 samples depend on the in-workspace `tom_reflector` by
+path. `tom_reflector`'s `test/scc45_resolution_guard_test.dart` fails when an
+engine-1 sample's floor falls behind the release in the pub cache.
 
 > **Status:** all seven sub-projects are **built out** — each resolves with
 > `dart pub get`, ships a long-form tutorial `README.md`, an `example/` tree of
