@@ -31,7 +31,7 @@ import 'package:tom_reflection_generator/tom_reflection_generator.dart';
 
 /// Whitespace-insensitive view of the generated source.
 ///
-/// `dart_style` decides line breaks by width, so the emitted text for one
+/// The generator's layout breaks lines by width, so the emitted text for one
 /// expression may or may not be split across lines depending on how deeply it
 /// nests. Matching against a single-spaced rendering keeps the assertions about
 /// *prefixes* rather than about formatting.

@@ -3,6 +3,7 @@
 // https://github.com/al-the-bear/tom_reflection
 import 'dart:core';
 
+
 // ignore_for_file: camel_case_types
 // ignore_for_file: implementation_imports
 // ignore_for_file: prefer_adjacent_string_concatenation
@@ -16,6 +17,7 @@ import 'package:tom_reflection/generated.dart' as r;
 import 'package:tom_reflection/tom_reflection.dart' as r show Reflection;
 
 final _data = <r.Reflection, r.ReflectorData>{};
+
 
 final _memberSymbolMap = null;
 

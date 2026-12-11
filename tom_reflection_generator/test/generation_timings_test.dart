@@ -264,7 +264,7 @@ void main() {
           TimingPhase.constantExtraction,
           TimingPhase.typeCodes,
           TimingPhase.importCollection,
-          TimingPhase.formatting,
+          TimingPhase.layout,
           TimingPhase.outputWrite,
         ]) {
           expect(report, contains(phase), reason: 'phase "$phase" missing');

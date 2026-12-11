@@ -161,14 +161,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.1.2"
-  dart_style:
-    dependency: "direct main"
-    description:
-      name: dart_style
-      sha256: a0e4f65339b31eb6a9e6a12e14b4682a48d46fbc54a82f4a702396fbdbac63a7
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.14"
   dcli_common:
     dependency: transitive
     description:
@@ -402,7 +394,7 @@ packages:
     source: hosted
     version: "6.5.4"
   pub_semver:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: pub_semver
       sha256: "261236774e8b1d69cfc6b9eabbc96c40f25e7a2d6b171f3385d4f65d5734fb24"

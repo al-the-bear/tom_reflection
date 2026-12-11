@@ -26,6 +26,7 @@ lib/src/reflection_generator/
 ├── constant_extractor.dart       # default values and other constants
 ├── import_collector.dart         # the generated file's imports
 ├── prefix_renumber.dart          # deterministic import prefixes
+├── code_layout.dart              # the output's line breaks and indentation
 ├── library_resolver.dart         # LibraryResolver, FileId
 ├── standalone_resolver.dart      # the CLI's resolver (analysis context, summaries)
 ├── build_runner_resolver.dart    # the build_runner resolver
@@ -55,11 +56,11 @@ lib/src/reflection_generator/
    `--no-link`, it is the whole program (`buildMirrorLibrary`).
 5. **The segment** (`processReflectionSegment`): the package's own libraries
    are generated as its segment with a manifest (`buildSegmentLibrary`).
-6. **Write or check.** The output is always formatted with dart_style's
-   `DartFormatter`, in the language version
-   `REFLECTION_FORMATTER_LANGUAGE_VERSION` names, else the formatter's
-   latest; then it is written, or with `--check` compared with the committed
-   file; a difference is reported `STALE`, naming the file.
+6. **Layout, then write or check.** The generator lays out the output itself
+   (`code_layout.dart`, `layoutGeneratedCode`): every bracket group that does
+   not fit in 80 columns is broken, only whitespace between tokens is added,
+   no formatter runs. Then it is written, or with `--check` compared with the
+   committed file; a difference is reported `STALE`, naming the file.
 
 ## Classes
 
@@ -86,8 +87,8 @@ Future<GeneratedSegment> buildSegmentLibrary(resolver, packageName,
     fingerprintInputs, formatted, suppressedWarnings);
 ```
 
-`formatted` is deprecated and ignored in all three: the output is always
-formatted. It is removed in the next major version.
+`formatted` is deprecated and ignored in all three: the generator always lays
+out its output itself. It is removed in the next major version.
 
 Each computes the reflected world (`_computeWorld`): the reflector classes
 (subclasses of `Reflection`) and the classes annotated with them, the
@@ -200,7 +201,7 @@ run. Warnings a project can suppress (`WarningKind`): `badSuperclass`,
 - **Segments**: a package's classes are generated once into its segment, and a
   program's seed holds only what no segment holds, so a seed is a fraction of
   the whole program and a change in a package regenerates its segment only.
-- **Formatting** follows the output size; with segments it is small per seed.
+- **No formatter.** The generator lays out its output in one linear pass.
 - `--timings` prints where a run's time went, per phase and per origin of the
   mirrored elements (own package, other `path` package, `hosted`, SDK).
 
@@ -216,6 +217,8 @@ The generator's suite (`test/`) covers, among others:
 | `segment_only_test.dart` | `--segment-only` through the command line |
 | `path_dependency_edit_test.dart`, `summary_reflector_test.dart` | summaries of `path` dependencies; a reflector read from a summary |
 | `resolution_memo_test.dart`, `generation_timings_test.dart` | one resolution per library; `--timings` |
+| `code_layout_test.dart`, `output_layout_test.dart` | the layout: line breaks only between tokens, strings and comments untouched; seeds and segments laid out, parsing, analyzing, running, byte-identical across runs |
+| `cli_documented_commands_test.dart` | the documented command lines through the package's bin; an unmatched target fails |
 | `prefix_renumber_test.dart`, `version_stamp_test.dart`, `file_id_test.dart`, ... | the smaller pieces |
 
 `tom_reflection_test` holds the end-to-end fixture suite against the runtime.

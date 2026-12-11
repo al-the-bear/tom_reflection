@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.17.0
+
+### Changed — the generator lays out its output itself; no formatter (reflection reflfmt1)
+
+- The output is no longer run through dart_style's `DartFormatter`. The
+  emitter's code goes through `layoutGeneratedCode` (`code_layout.dart`): every
+  bracket group that does not fit in 80 columns is broken — a call or map one
+  argument or entry per line (each class, member and parameter mirror and each
+  map entry on its own line), a list of plain atoms filled to the width, a sole
+  list or map argument hugged, a short group of atoms kept on one line — with
+  two-space indentation. Only whitespace between tokens is added; string
+  literals and comments are copied as they are. The pass is linear and
+  deterministic. Formatting took a fifth of a run over the tom_core packages;
+  every committed seed and segment changes once (regenerate them).
+- `REFLECTION_FORMATTER_LANGUAGE_VERSION` is no longer read, and the
+  `dart_style` and `pub_semver` dependencies are gone. The `--timings` phase
+  `formatting (DartFormatter)` is now `layout (line breaks)`.
+- `formatted` stays deprecated and ignored in `buildMirrorLibrary`,
+  `buildLinkedMirrorLibrary` and `buildSegmentLibrary`; it is removed in the
+  next major version. This reverses 1.15.0's always-formatted output.
+
 ## 1.16.0
 
 ### Changed — one command line; a target that names nothing fails (reflection rgcli1)

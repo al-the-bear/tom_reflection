@@ -32,8 +32,8 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_reflection_generator/tom_reflection_generator.dart';
 
-/// Whitespace-insensitive view of the generated source: `dart_style` decides
-/// line breaks by width, and these assertions are about expressions.
+/// Whitespace-insensitive view of the generated source: the generator's
+/// layout breaks lines by width, and these assertions are about expressions.
 String _flatten(String source) => source.replaceAll(RegExp(r'\s+'), ' ');
 
 void main() {

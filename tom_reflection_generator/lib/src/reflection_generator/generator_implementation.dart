@@ -9,7 +9,6 @@ library;
 import 'dart:async' show unawaited;
 import 'dart:convert' show utf8;
 import 'dart:developer' as developer;
-import 'dart:io';
 import 'package:analyzer/dart/analysis/session.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
@@ -25,15 +24,14 @@ import 'package:analyzer/src/dart/element/element.dart';
 import 'package:analyzer/src/dart/analysis/session.dart';
 import 'package:analyzer/src/dart/element/type.dart';
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:dart_style/dart_style.dart';
 import 'package:logging/logging.dart';
-import 'package:pub_semver/pub_semver.dart' as semver;
 import 'package:path/path.dart' as path;
 import 'package:yaml/yaml.dart' show YamlList, YamlMap, loadYaml;
 import 'encoding_constants.dart' as constants;
 import 'reflection_class_constants.dart' as reflection_class_constants;
 import 'element_capability.dart' as ec;
 import 'fixed_point.dart';
+import 'code_layout.dart';
 import 'library_resolver.dart';
 import 'prefix_renumber.dart';
 import 'reflection_errors.dart' as errors;
@@ -1358,26 +1356,6 @@ class GeneratorImplementation {
     return _Capabilities(capabilities);
   }
 
-  semver.Version? _getFormatterLanguageVersion() {
-    final environmentMap = Platform.environment;
-    final version = environmentMap["REFLECTION_FORMATTER_LANGUAGE_VERSION"];
-    if (version == null) return null;
-    final match = RegExp(r"[0-9]+\.[0-9]+").firstMatch(version);
-    if (match == null) {
-      log.warning(
-        "Unexpected: REFLECTION_FORMATTER_LANGUAGE_VERSION=\"$version\"\n"
-        "This variable should match /[0-9]+\\.[0-9]+/.",
-      );
-      return null;
-    }
-    final periodIndex = version.indexOf('.');
-    final majorVersion = int.parse(version.substring(0, periodIndex));
-    final minorVersion = int.parse(
-      version.substring(periodIndex + 1, version.length),
-    );
-    return semver.Version(majorVersion, minorVersion, 0);
-  }
-
   /// Generates code for a new entry-point file that will initialize the
   /// reflection data according to [world], and invoke the main of
   /// [entrypointLibrary] located at [originalEntryPointFilename]. The code is
@@ -1432,7 +1410,7 @@ void initializeReflection() {
   r.memberSymbolMap = _memberSymbolMap;
 }
 ''';
-    return _format(result);
+    return _layout(result);
   }
 
   /// [code] with its import prefixes renumbered by import URI, and the
@@ -1508,18 +1486,10 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     return reflectionImports;
   }
 
-  /// [result] formatted with dart_style, in the language version
-  /// `REFLECTION_FORMATTER_LANGUAGE_VERSION` names, else the formatter's
-  /// latest: every seed and segment is written formatted.
-  String _format(String result) {
-    final languageVersion =
-        _getFormatterLanguageVersion() ?? DartFormatter.latestLanguageVersion;
-    final formatter = DartFormatter(languageVersion: languageVersion);
-    return timedPhaseSync(
-      TimingPhase.formatting,
-      () => formatter.format(result),
-    );
-  }
+  /// [result] laid out by the generator itself (`code_layout.dart`): line
+  /// breaks and indentation without a formatter, deterministic.
+  String _layout(String result) =>
+      timedPhaseSync(TimingPhase.layout, () => layoutGeneratedCode(result));
 
   /// Perform the build which produces a set of statically generated
   /// mirror classes, as requested using reflection capabilities.
@@ -1530,8 +1500,8 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     LibraryElement inputLibrary,
     List<LibraryElementImpl> visibleLibraries,
     @Deprecated(
-      'Ignored: the output is always formatted. Removed in the next major '
-      'version.',
+      'Ignored: the generator lays out its output itself. Removed in the '
+      'next major version.',
     )
     bool formatted,
     List<WarningKind> suppressedWarnings,
@@ -1655,8 +1625,8 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     List<SegmentLink> links,
     String seedName,
     @Deprecated(
-      'Ignored: the output is always formatted. Removed in the next major '
-      'version.',
+      'Ignored: the generator lays out its output itself. Removed in the '
+      'next major version.',
     )
     bool formatted,
     List<WarningKind> suppressedWarnings,
@@ -1789,7 +1759,7 @@ void initializeReflection() {
 ${registrations.join('\n')}
 }
 """;
-    return LinkedSeed._(_format(result), {}, false);
+    return LinkedSeed._(_layout(result), {}, false);
   });
 
   /// Builds the reflection segment of the package [packageName]: for every
@@ -1810,8 +1780,8 @@ ${registrations.join('\n')}
     List<LibraryElementImpl> visibleLibraries,
     SegmentFingerprintInputs fingerprintInputs,
     @Deprecated(
-      'Ignored: the output is always formatted. Removed in the next major '
-      'version.',
+      'Ignored: the generator lays out its output itself. Removed in the '
+      'next major version.',
     )
     bool formatted,
     List<WarningKind> suppressedWarnings,
@@ -1894,7 +1864,7 @@ final Map<Symbol, String>? reflectionSegmentMemberSymbols = ${segmentCode.member
       code: segmentCode,
     );
     return GeneratedSegment(
-      _format(library),
+      _layout(library),
       manifest,
       segmentCode.excludedReflectors,
     );

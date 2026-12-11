@@ -75,7 +75,7 @@ Or:
 dart pub add --dev tom_reflection_generator
 ```
 
-**SDK:** Dart `^3.10.4`. Pulls in `analyzer ^14`, `build` 4–5, `dart_style`, `crypto`,
+**SDK:** Dart `^3.10.4`. Pulls in `analyzer ^14`, `build` 4–5, `crypto`,
 [`tom_analyzer_shared`](https://pub.dev/packages/tom_analyzer_shared) (summary
 cache), `tom_build_base` (v2 tool framework) and `tom_reflection`.
 
@@ -312,7 +312,7 @@ Future<void> main() async {
     outputId,
     library,
     visibleLibraries.cast(),
-    true,        // formatted: deprecated, ignored (always formatted)
+    true,        // formatted: deprecated, ignored (the generator lays out its output)
     const [],    // extra suppress-warnings
   );
   // Write `source` to outputId.

@@ -129,7 +129,7 @@ the control.
 A check is a full generation run, because comparing against what the generator
 *would* emit means actually running it: about 15 s for a tom_core sample's seed
 with several hundred reflected classes, most of it the analysis of the entry
-point and the formatting of the output (`--timings` shows where the time goes).
+point (`--timings` shows where the time goes).
 That cost is the reason this is a deliberate step rather than something on every
 save.
 
@@ -145,7 +145,7 @@ The remedy is always the same: run the generator normally and commit the
 result. A missing output is reported as stale too — a source that should have a
 generated counterpart and has none is the same drift with the same fix.
 
-Comparison is exact, so a formatting difference is reported as drift. That is
+Comparison is exact, so a difference in layout is reported as drift. That is
 deliberate: normalising first would mean guessing which differences are benign,
 and a wrong guess hides exactly what this exists to catch. Regenerating settles
 it permanently.
@@ -240,14 +240,26 @@ time, so two runs write the same bytes, wherever the package is checked out.
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
 
-### Formatted output
+### How the output is laid out
 
-Every seed and segment is formatted with dart_style before it is written or
-compared, in the formatter's latest language version
-(`REFLECTION_FORMATTER_LANGUAGE_VERSION=<major>.<minor>` names another).
-Formatting is part of every run: `--timings` shows it as
-`formatting (DartFormatter)`, about a tenth to a third of a run in the
-tom_core packages, whose largest outputs are about 2 MB.
+The generator lays out its output itself; no formatter runs. The reflection
+data is one expression of nested constructor calls, lists and maps, and every
+bracket group that does not fit in 80 columns is broken:
+
+- a call or a map puts each argument or entry on its own line, so each class,
+  member and parameter mirror and each map entry has its own line;
+- a list of plain atoms (indices, flags) is filled up to the width;
+- a call whose only argument is a list or map hugs it (`r.ReflectorData(<...>[`);
+- a short group of plain atoms (`(low, high)`, at most 40 characters) stays on
+  one line, even when that line runs past the width;
+- the elements are indented two spaces deeper than the line the group starts on.
+
+Only whitespace between tokens is added — string literals and comments are
+copied as they are — so the layout cannot change what the code does. It is
+deterministic and linear in the size of the output: `--timings` shows it as
+`layout (line breaks)`. It is close to what `dart format` writes but not the
+same; `dart format` changes a generated file, and a workspace format check
+excludes generated files (`.reflection.dart`, `.reflection_segment.dart`).
 
 ### Unchanged output
 
@@ -441,7 +453,7 @@ The report has three parts:
   closure of the quantifiers, mirror generation with its parts (metadata
   extraction, constant and default-value extraction, type codes), the two
   lookups the mirror generation makes (`_getResolvedLibrary`,
-  `_getDeclarationAst`), import collection, formatting and writing. Each phase
+  `_getDeclarationAst`), import collection, layout and writing. Each phase
   shows its *self* time (nested phases taken out; the self times add up to the
   total) and its *inclusive* time.
 - **Per origin of the mirrored element**: own package, `path` package, `hosted`
@@ -459,8 +471,6 @@ entry-point resolution                          1    7.17  44.5 %         7.17
 ...
 resolved-library lookup                       226    1.39   8.6 %         1.39
 declaration-AST lookup                      21136    1.59   9.9 %         1.59
-...
-formatting (DartFormatter)                      1    3.92  24.3 %         3.92
 ...
 Origin                 Classes  Members  Parameters  Type vars  Seconds  ...
 path package               335     2815        3134         41     3.10  ...

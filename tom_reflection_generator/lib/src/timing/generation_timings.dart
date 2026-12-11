@@ -96,7 +96,7 @@ abstract final class TimingPhase {
   static const resolvedLibraryLookup = 'resolved-library lookup';
   static const declarationAstLookup = 'declaration-AST lookup';
   static const importCollection = 'import collection';
-  static const formatting = 'formatting (DartFormatter)';
+  static const layout = 'layout (line breaks)';
   static const outputWrite = 'output write / compare';
 
   /// The report order.
@@ -119,7 +119,7 @@ abstract final class TimingPhase {
     resolvedLibraryLookup,
     declarationAstLookup,
     importCollection,
-    formatting,
+    layout,
     outputWrite,
   ];
 }
