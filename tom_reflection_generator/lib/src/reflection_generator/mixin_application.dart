@@ -55,6 +55,16 @@ class MixinApplication implements ClassElementImpl {
     nullabilitySuffix: nullabilitySuffix,
   );
 
+  /// The application's own type: no type arguments (it declares no type
+  /// parameters, see [typeParameters]) and not nullable, as a class's
+  /// `thisType` is. The generator asks for it when it names a class mirror's
+  /// type (`_createClassMirrorGenericType`).
+  @override
+  InterfaceTypeImpl get thisType => instantiate(
+    typeArguments: const <DartType>[],
+    nullabilitySuffix: NullabilitySuffix.none,
+  );
+
   @override
   InterfaceTypeImpl? get supertype {
     if (superclass is MixinApplication) {

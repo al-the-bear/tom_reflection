@@ -219,6 +219,7 @@ The generator's suite (`test/`) covers, among others:
 | `resolution_memo_test.dart`, `generation_timings_test.dart` | one resolution per library; `--timings` |
 | `code_layout_test.dart`, `output_layout_test.dart` | the layout: line breaks only between tokens, strings and comments untouched; seeds and segments laid out, parsing, analyzing, running, byte-identical across runs |
 | `cli_documented_commands_test.dart` | the documented command lines through the package's bin; an unmatched target fails |
+| `mixin_application_test.dart` | mixin applications (`S with M`, and chained) mirrored without a SEVERE diagnostic: every `MixinApplication` member the generator asks for is implemented |
 | `summary_source_determinism_test.dart` | a seed (linked and whole-program) is byte-identical whether the dependencies' summaries were built in the run, read from the cache, or not used (`--no-cache`) |
 | `prefix_renumber_test.dart`, `version_stamp_test.dart`, `file_id_test.dart`, ... | the smaller pieces |
 

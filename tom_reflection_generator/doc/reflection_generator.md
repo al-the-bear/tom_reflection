@@ -423,7 +423,7 @@ what each one means for the mirror:
 
 | Id | What was left out | Closable? |
 | -- | ----------------- | --------- |
-| `mixin_application.no_such_method` | A member the analyzer asked of a synthetic mixin application (`S with M`) that the generator does not implement — in practice `thisType`. | Yes: the member can be implemented. |
+| `mixin_application.no_such_method` | A member the generator asks of a synthetic mixin application (`S with M`, its own `MixinApplication` element) that the element does not implement. Every member the generator uses is implemented (`thisType` included), so no run reports it; one that does names the member. | Yes: implement the member in `mixin_application.dart` (`test/mixin_application_test.dart` holds the applications to no SEVERE). |
 | `type.reflected_type_args.unsupported_nested` | `reflectedTypeArguments` for a type whose arguments contain a record type (`(double, T)`) or a function type (`void Function()`). | Partly: a closed type can be emitted through a typedef; one that mentions a type parameter cannot, as for a bare type parameter. |
 | `constant.constructor.private` | A constant — typically a parameter's default value — built by a private constructor, e.g. Flutter's `const _UnspecifiedTextScaler()`. | No: the generated library cannot call a constructor private to another library. The mirror reports that parameter's default value as `null`. |
 | `constructor.name.private` | A constructor of a private class reached through a public type's hierarchy, e.g. `dart:core`'s `_StringStackTrace`. | No, for the same reason: the constructor is still listed, but invoking it through the mirror (`newInstance`) yields `null`. |

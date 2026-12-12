@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.18.1
+
+### Fixed — a mixin application's `thisType` (reflection tcextensionb51)
+
+- The synthetic mixin application (`S with M`) the generator mirrors is an
+  analyzer element of its own (`MixinApplication`), whose missing members go
+  to `noSuchMethod`: SEVERE `[mixin_application.no_such_method] Missing
+  MixinApplication member: Symbol("thisType")` and a null answer. Naming a
+  class mirror's type asked every application for `thisType`: 61 SEVERE
+  diagnostics over the workspace's reflection packages (36 in
+  tom_flutter_ui_forms' segment), each making a run report "the generated
+  mirror is incomplete". `thisType` is implemented (no type arguments, not
+  nullable); the generated code is unchanged. `test/mixin_application_test.dart`
+  (RGMIX-1/2) holds single and chained applications to no SEVERE.
+
 ## 1.18.0
 
 ### Added — a segment's import of an undeclared package is reported (reflection rgsegdeps1)
