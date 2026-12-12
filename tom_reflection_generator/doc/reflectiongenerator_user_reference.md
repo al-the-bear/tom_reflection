@@ -359,7 +359,6 @@ Future<void> main() async {
       outputId,
       library,
       visibleLibraries.cast(),
-      true,
       const [],
     );
 

@@ -74,21 +74,20 @@ GeneratorImplementation({
 
 /// A whole program: every class the program's reflectors cover.
 Future<String> buildMirrorLibrary(resolver, inputId, generatedLibraryId,
-    inputLibrary, visibleLibraries, formatted, suppressedWarnings);
+    inputLibrary, visibleLibraries, suppressedWarnings);
 
 /// A seed linked against [links]: only the classes no linked segment holds.
 Future<LinkedSeed> buildLinkedMirrorLibrary(resolver, inputId,
     generatedLibraryId, inputLibrary, visibleLibraries, links, seedName,
-    formatted, suppressedWarnings);
+    suppressedWarnings);
 
 /// A package's segment: the classes declared in the package.
 Future<GeneratedSegment> buildSegmentLibrary(resolver, packageName,
     generatedLibraryId, packageLibraries, visibleLibraries,
-    fingerprintInputs, formatted, suppressedWarnings);
+    fingerprintInputs, suppressedWarnings);
 ```
 
-`formatted` is deprecated and ignored in all three: the generator always lays
-out its output itself. It is removed in the next major version.
+The generator always lays out its output itself (`code_layout.dart`).
 
 Each computes the reflected world (`_computeWorld`): the reflector classes
 (subclasses of `Reflection`) and the classes annotated with them, the

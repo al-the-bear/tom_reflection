@@ -1499,11 +1499,6 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     FileId generatedLibraryId,
     LibraryElement inputLibrary,
     List<LibraryElementImpl> visibleLibraries,
-    @Deprecated(
-      'Ignored: the generator lays out its output itself. Removed in the '
-      'next major version.',
-    )
-    bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(
     TimingPhase.buildMirrorLibrary,
@@ -1624,11 +1619,6 @@ import 'package:$reflectionPackageName/$reflectionPackageName.dart' as r show Re
     List<LibraryElementImpl> visibleLibraries,
     List<SegmentLink> links,
     String seedName,
-    @Deprecated(
-      'Ignored: the generator lays out its output itself. Removed in the '
-      'next major version.',
-    )
-    bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
     const nothingLinked = LinkedSeed._(null, {}, true);
@@ -1779,11 +1769,6 @@ ${registrations.join('\n')}
     List<LibraryElement> packageLibraries,
     List<LibraryElementImpl> visibleLibraries,
     SegmentFingerprintInputs fingerprintInputs,
-    @Deprecated(
-      'Ignored: the generator lays out its output itself. Removed in the '
-      'next major version.',
-    )
-    bool formatted,
     List<WarningKind> suppressedWarnings,
   ) => timedPhase(TimingPhase.buildMirrorLibrary, () async {
     _suppressedWarnings = suppressedWarnings;

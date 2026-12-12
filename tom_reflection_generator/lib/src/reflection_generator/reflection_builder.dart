@@ -69,7 +69,6 @@ class ReflectionGenerator implements Builder {
       outputId,
       inputLibrary,
       visibleLibraries.cast(),
-      true,
       suppressedWarnings,
     );
     await buildStep.writeAsString(

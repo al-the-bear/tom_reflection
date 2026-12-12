@@ -1,8 +1,6 @@
 /// Every generated seed and segment is laid out by the generator itself
 /// (`code_layout.dart`), without a formatter: readable line breaks,
-/// deterministic, and code that parses, analyzes and runs. The `formatted`
-/// argument of `GeneratorImplementation`'s build methods is ignored (it is
-/// removed in the next major version).
+/// deterministic, and code that parses, analyzes and runs.
 library;
 
 import 'dart:io';
@@ -30,8 +28,8 @@ void expectLaidOut(String source, String what) {
 }
 
 void main() {
-  test('RGLAY-1: a seed is laid out, the same whether or not `formatted` is '
-      'passed, and the same on every run [2026-12-11]', () async {
+  test('RGLAY-1: a seed is laid out, and the same on every run '
+      '[2026-12-11]', () async {
     final packageRoot = Directory.current.path;
     final fixture = p.join(
       packageRoot,
@@ -52,22 +50,18 @@ void main() {
       );
       final outputId = inputId.changeExtension('.reflection.dart');
 
-      Future<String> generate(bool formatted) =>
-          GeneratorImplementation().buildMirrorLibrary(
-            resolver,
-            inputId,
-            outputId,
-            library,
-            visible.cast(),
-            // ignore: deprecated_member_use_from_same_package
-            formatted,
-            const [],
-          );
+      Future<String> generate() => GeneratorImplementation().buildMirrorLibrary(
+        resolver,
+        inputId,
+        outputId,
+        library,
+        visible.cast(),
+        const [],
+      );
 
-      final first = await generate(true);
+      final first = await generate();
       expectLaidOut(first, 'the seed');
-      expect(await generate(false), first);
-      expect(await generate(true), first, reason: 'not deterministic');
+      expect(await generate(), first, reason: 'not deterministic');
     } finally {
       resolver.dispose();
     }

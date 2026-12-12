@@ -942,7 +942,6 @@ Future<ReflectionFileOutcome> processReflectionFile(
           outputId,
           library,
           visibleLibraries.cast(),
-          true, // formatted
           [], // no suppressed warnings
         );
 
@@ -1129,7 +1128,6 @@ class SegmentLinkSession {
         visibleLibraries,
         links,
         seedName,
-        true,
         const [],
       );
       if (seed.nothingLinked) return null;
@@ -1616,7 +1614,6 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
                 _lockedVersion(projectRoot, reflectionPackageName) ?? 'unknown',
             generatorVersion: ReflectionGenVersionInfo.version,
           ),
-          true,
           const [],
         );
     generated.excludedReflectors.forEach((reflector, reason) {

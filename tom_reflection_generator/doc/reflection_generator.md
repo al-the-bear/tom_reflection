@@ -649,7 +649,6 @@ Future<void> main() async {
         FileId('my_package', 'lib/models/user.dart'),
       ),
       await resolver.libraries,
-      true,
       const [],
     );
 

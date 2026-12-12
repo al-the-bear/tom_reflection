@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0
+
+### Removed — the deprecated API (reflection reflmajor2)
+
+- The `formatted` parameter of `GeneratorImplementation.buildMirrorLibrary`,
+  `buildLinkedMirrorLibrary` and `buildSegmentLibrary`: ignored since 1.17.0,
+  when the generator began laying out its output itself (`code_layout.dart`).
+  Callers drop that argument; the rest keep their order.
+- `package:tom_reflection_generator/cli.dart` and `runReflectionGeneratorCli`,
+  deprecated since 1.16.0: use `runReflectionGenerator` from
+  `package:tom_reflection_generator/reflection_generator_v2.dart`. The
+  `tom_reflection_generator.dart` barrel no longer exports it.
+
+The generated code is the same as with 1.19.x.
+
 ## 1.19.4
 
 ### Fixed — `--help` prints the `generate_for` glob as written (build_tom helpglob1)

@@ -51,7 +51,6 @@ void main() {
             outputId,
             library,
             visible.cast(),
-            true,
             const [],
           );
 

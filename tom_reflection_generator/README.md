@@ -312,7 +312,6 @@ Future<void> main() async {
     outputId,
     library,
     visibleLibraries.cast(),
-    true,        // formatted: deprecated, ignored (the generator lays out its output)
     const [],    // extra suppress-warnings
   );
   // Write `source` to outputId.
