@@ -454,6 +454,48 @@ void main() {
     }
   });
 
+  // reflection openrefl2: the linker regenerated a stale own segment while
+  // linking the seed, the segment step then found it current, and the run
+  // said `0 generated` although it had written the segment.
+  test('a segment the linker regenerated counts once as generated', () async {
+    final copy = Directory.systemTemp.createTempSync('segment_linked_write_');
+    try {
+      await setUpPackages(copy.path);
+      final project = p.join(copy.path, 'seg_app');
+      final seed = p.join(project, 'bin', 'linked.dart');
+      Future<ReflectionGenerationResult> run() => generateReflection(
+        projectRoot: project,
+        targets: [seed],
+        options: const ReflectionGenerationOptions(segment: true),
+      );
+      for (final package in ['seg_base', 'seg_app']) {
+        final first = await generateSegment(p.join(copy.path, package));
+        expect(first.failedCount, 0, reason: package);
+      }
+      expect((await run()).failedCount, 0);
+
+      // A doc comment: the segment's sources change, its code and the
+      // seed's do not.
+      final library = File(p.join(project, 'lib', 'seg_app.dart'));
+      library.writeAsStringSync(
+        library.readAsStringSync().replaceFirst(
+          '/// The application package of the segment fixture.',
+          '/// The application package of the segment fixture, edited.',
+        ),
+      );
+      final written = await run();
+      expect(written.failedCount, 0);
+      expect(written.processedCount, 1, reason: 'the segment, once');
+      expect(written.upToDateCount, 1, reason: 'the seed');
+
+      final again = await run();
+      expect(again.processedCount, 0);
+      expect(again.upToDateCount, 2);
+    } finally {
+      copy.deleteSync(recursive: true);
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   group('--check', () {
     test('a segment of the current sources is up to date', () async {
       final result = await generateSegment(app, checkOnly: true);

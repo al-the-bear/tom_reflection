@@ -591,6 +591,11 @@ Future<ReflectionGenerationResult> _generateReflection(
           const [],
     );
 
+    // Segments the linker wrote while linking the seeds: files of this run,
+    // each counted once (reflection openrefl2).
+    final linkedWrites = linkSession?.regeneratedSegments ?? const <String>{};
+    processedCount += linkedWrites.length;
+
     var segmentUndeclaredImports = const <String, List<String>>{};
     if (options.segment) {
       index++;
@@ -605,16 +610,19 @@ Future<ReflectionGenerationResult> _generateReflection(
         force: options.force,
       );
       segmentUndeclaredImports = segment.undeclaredImports;
+      // The linker may have written this package's own segment already: it
+      // is counted there, not again as generated or as unchanged.
+      final writtenByLinker = linkedWrites.contains(_getPackageName(root));
       switch (segment.outcome) {
         case ReflectionFileOutcome.generated:
-          processedCount++;
+          if (!writtenByLinker) processedCount++;
         case ReflectionFileOutcome.skipped:
           skippedCount++;
         case ReflectionFileOutcome.failed:
           failedCount++;
           failedFiles.add('reflection segment of ${p.basename(root)}');
         case ReflectionFileOutcome.upToDate:
-          upToDateCount++;
+          if (!writtenByLinker) upToDateCount++;
         case ReflectionFileOutcome.stale:
           staleFiles.addAll(
             segment.paths.map((path) => _projectRelative(path, root)),
@@ -1087,6 +1095,11 @@ class SegmentLinkSession {
   /// The segment files a check found stale (segment and manifest).
   final List<String> staleSegmentFiles = [];
 
+  /// The packages whose segment this session wrote while linking (a stale
+  /// path segment it regenerated): files the run wrote, counted in its
+  /// summary like the seeds and the package's own segment.
+  final Set<String> regeneratedSegments = {};
+
   /// Each package's link once read and checked; null when it has no usable
   /// segment.
   final Map<String, SegmentLink?> _links = {};
@@ -1394,6 +1407,9 @@ class SegmentLinkSession {
     );
     if (outcome.outcome == ReflectionFileOutcome.failed) {
       throw StateError('the reflection segment of $package failed');
+    }
+    if (outcome.outcome == ReflectionFileOutcome.generated) {
+      regeneratedSegments.add(package);
     }
   }
 

@@ -143,7 +143,12 @@ void main() {
           "String name() => 'animal';\n\n  String extra() => 'extra';",
         ),
       );
-      expect((await generateSeed(app, 'main.dart')).failedCount, 0);
+      final relinked = await generateSeed(app, 'main.dart');
+      expect(relinked.failedCount, 0);
+      // The segment the linker regenerated is counted; the seed is unchanged
+      // (reflection openrefl2).
+      expect(relinked.processedCount, 1);
+      expect(relinked.upToDateCount, 1);
 
       expect(
         read(segmentFile(dir.path, 'link_bottom')),

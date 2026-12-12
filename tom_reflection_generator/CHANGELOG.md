@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.19.3
+
+### Fixed — the run summary counts a segment the linker regenerated (reflection openrefl2)
+
+- A stale path segment the linker regenerated while linking a seed was
+  written but not counted: a package whose own segment was stale reported
+  `0 generated, 6 unchanged` after writing its segment (the segment step then
+  found it current and counted it as unchanged). Each segment the linker
+  writes now counts once as generated, the package's own included, and is
+  not counted again by the segment step.
+
 ## 1.19.2
 
 ### Fixed — the same bytes on every host and with or without the summary cache (reflection reflseghost1)
