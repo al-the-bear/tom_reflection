@@ -379,8 +379,8 @@ Tom Reflector uses the standard `tom_build_base` navigation system, shared acros
 | `--build-order` | `-b` | Dependency order (the default) |
 | `--include-dev` / `--exclude-dev` | | Count `dev_dependencies` in the order, or not (the default) |
 | `--no-skip` | | Ignore skip markers (`tom_skip.yaml`, `_skip.yaml`) |
-| `--test` / `--test-only` | | Include `zom_` test projects / only those |
-| `--execution-root=<path>` | `-R` | The workspace root to run from; bare `-R` finds it |
+| `--include-test-projects` / `--test-projects-only` | | Include `zom_` test projects / only those |
+| `--root=<path>` | `-R` | The workspace root to run from; bare `-R` finds it |
 | `--jobs=<n>` | | Projects run at once where they are independent |
 | `--modes=<mode>` | | Active modes for mode-specific defines (`DEV`, `CI`) |
 
