@@ -96,6 +96,7 @@ By default, analysis output is written to stdout in YAML format. Use `--output` 
 | `--barrel=<path>` | | *(from config)* | Barrel file to analyze (overrides config) |
 | `--output=<path>` | | *(stdout)* | Output file path |
 | `--format=<fmt>` | `-f` | `yaml` | Output format: `yaml` or `json` |
+| `--snapshot` | | off | Record the Dart SDK and analyzer versions as `unrecorded`, for a committed snapshot |
 | `--verbose` | `-v` | `false` | Enable verbose output |
 | `--list` | `-l` | `false` | List projects that would be processed (no action) |
 | `--help` | `-h` | | Show help message |

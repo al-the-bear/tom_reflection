@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Fixed — an analysis records the versions that produced it (reflection rgver1)
+
+- `AnalysisResult.dartSdkVersion` is the Dart SDK the analysis ran on
+  (`Platform.version`, e.g. `3.13.7`) and `analyzerVersion` the
+  package:analyzer tom_reflector resolves (`analyzerPackageVersion`, `14.7.0`,
+  written in at build time so the AOT binaries know it; a test keeps it equal
+  to the lock). They were the literals `unknown` and `8.x`.
+- `reflection_analyzer --snapshot` (and the serializers' `toolVersions: false`)
+  records both as `unrecorded`: a committed snapshot changes only with the
+  analysed code. The build examples' snapshots are regenerated that way, and
+  `test/analyzer/tool_versions_test.dart` holds them to it.
+
 ### Removed — the build_runner builders (reflection rfxbuilder1)
 
 - `package:tom_reflector/builder.dart` (`analyzerBuilder`,

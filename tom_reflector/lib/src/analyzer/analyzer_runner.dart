@@ -12,6 +12,7 @@ import 'package:tom_reflector_model/tom_reflector_model.dart';
 
 import 'analyzer_context_builder.dart';
 import 'annotation_parser.dart';
+import 'tool_versions.dart';
 
 /// Runs analyzer-based extraction of model information.
 class TomAnalyzer {
@@ -58,8 +59,8 @@ class TomAnalyzer {
 
     final analysisResult = AnalysisResult(
       id: idGen.nextId('analysis'),
-      dartSdkVersion: 'unknown',
-      analyzerVersion: '8.x',
+      dartSdkVersion: runningDartSdkVersion,
+      analyzerVersion: analyzerPackageVersion,
       schemaVersion: '1.0',
       rootPackage: registry.createPackage(
         id: idGen.nextId('pkg'),

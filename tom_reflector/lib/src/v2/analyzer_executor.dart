@@ -41,6 +41,7 @@ class AnalyzerExecutor extends CommandExecutor {
     final barrelOverride = args.extraOptions['barrel'] as String?;
     final outputPath = args.extraOptions['output'] as String?;
     final outputFormat = args.extraOptions['format'] as String?;
+    final snapshot = args.extraOptions['snapshot'] == true;
 
     try {
       final success = await _processProject(
@@ -49,6 +50,7 @@ class AnalyzerExecutor extends CommandExecutor {
         barrelOverride: barrelOverride,
         outputPath: outputPath,
         outputFormat: outputFormat,
+        snapshot: snapshot,
         verbose: args.verbose,
         dryRun: args.dryRun,
       );
@@ -85,6 +87,7 @@ Future<bool> _processProject({
   String? outputPath,
   String? outputFormat,
   String? defaultBarrel,
+  bool snapshot = false,
   required bool verbose,
   bool dryRun = false,
 }) async {
@@ -126,9 +129,18 @@ Future<bool> _processProject({
 
   // The execution root is the tree the scan was launched over, which is what
   // makes a path into a sibling package portable in the output.
+  // A snapshot records no tool versions, as it records no absolute path.
   final content = config.outputFormat == 'json'
-      ? JsonSerializer.encode(analysis, workspaceRoot: executionRoot)
-      : YamlSerializer.encode(analysis, workspaceRoot: executionRoot);
+      ? JsonSerializer.encode(
+          analysis,
+          workspaceRoot: executionRoot,
+          toolVersions: !snapshot,
+        )
+      : YamlSerializer.encode(
+          analysis,
+          workspaceRoot: executionRoot,
+          toolVersions: !snapshot,
+        );
 
   if (config.outputFile != null) {
     // Creates the output's parent (e.g. `doc/`) — packages without authored
@@ -174,6 +186,7 @@ class ReflectionAnalyzerExecutor extends CommandExecutor {
     final barrelOverride = args.extraOptions['barrel'] as String?;
     final outputPath = args.extraOptions['output'] as String?;
     final outputFormat = args.extraOptions['format'] as String?;
+    final snapshot = args.extraOptions['snapshot'] == true;
 
     // Conventional public barrel for a package: lib/<package-name>.dart.
     final defaultBarrel = p.join('lib', '${dartProject.projectName}.dart');
@@ -185,6 +198,7 @@ class ReflectionAnalyzerExecutor extends CommandExecutor {
         barrelOverride: barrelOverride,
         outputPath: outputPath,
         outputFormat: outputFormat,
+        snapshot: snapshot,
         defaultBarrel: defaultBarrel,
         verbose: args.verbose,
         dryRun: args.dryRun,

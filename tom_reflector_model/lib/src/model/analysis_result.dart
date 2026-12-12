@@ -17,8 +17,14 @@ class AnalysisResult extends ContainerElement {
   @override
   final bool isDeprecated;
 
+  /// The Dart SDK the analysis ran on (`3.13.7`), or `unrecorded` when read
+  /// from a snapshot written without tool versions.
   final String dartSdkVersion;
+
+  /// The version of package:analyzer the analysis ran with (`14.5.0`), or
+  /// `unrecorded` when read from a snapshot written without tool versions.
   final String analyzerVersion;
+
   final String schemaVersion;
   final PackageInfo rootPackage;
   final Map<String, PackageInfo> packages;

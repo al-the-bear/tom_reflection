@@ -30,7 +30,7 @@ one sample library.
 2. Regenerate the analysis snapshot:
 
    ```bash
-   dart run tom_reflector:reflection_analyzer \
+   dart run tom_reflector:reflection_analyzer --snapshot \
      --barrel lib/sample_code.dart --output lib/sample_code.analysis.yaml
    ```
 

@@ -1,6 +1,6 @@
 id: analysis_1
-dartSdkVersion: unknown
-analyzerVersion: 8.x
+dartSdkVersion: unrecorded
+analyzerVersion: unrecorded
 schemaVersion: "1.0"
 rootPackageId: pkg_1
 packages:

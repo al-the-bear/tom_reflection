@@ -5,9 +5,18 @@ import 'json_serializer.dart';
 class YamlSerializer {
   /// [workspaceRoot] carries the same meaning as on [JsonSerializer.encode]:
   /// the enclosing multi-package tree, so a path into a sibling package is
-  /// written portably rather than as this machine's layout.
-  static String encode(AnalysisResult result, {String? workspaceRoot}) {
-    final map = JsonSerializer.toMap(result, workspaceRoot: workspaceRoot);
+  /// written portably rather than as this machine's layout. [toolVersions]
+  /// as on [JsonSerializer.encode].
+  static String encode(
+    AnalysisResult result, {
+    String? workspaceRoot,
+    bool toolVersions = true,
+  }) {
+    final map = JsonSerializer.toMap(
+      result,
+      workspaceRoot: workspaceRoot,
+      toolVersions: toolVersions,
+    );
     return _YamlEmitter().emit(map);
   }
 }
@@ -82,7 +91,8 @@ class _YamlEmitter {
     }
 
     // Check for YAML special characters and patterns that need quoting
-    final needsQuoting = value.contains(':') ||
+    final needsQuoting =
+        value.contains(':') ||
         value.contains('#') ||
         value.contains('"') ||
         value.contains("'") ||

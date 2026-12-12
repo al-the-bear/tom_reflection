@@ -22,6 +22,12 @@ const analyzerOptions = <OptionDefinition>[
     description: 'Output file path',
     valueName: 'path',
   ),
+  OptionDefinition.flag(
+    name: 'snapshot',
+    description:
+        'Write a committed snapshot: the Dart SDK and analyzer versions are '
+        'recorded as "unrecorded", so the file changes only with the code',
+  ),
   OptionDefinition.option(
     name: 'format',
     abbr: 'f',

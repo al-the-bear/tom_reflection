@@ -2,26 +2,50 @@ import 'dart:convert';
 
 import '../model/model.dart';
 
+/// What `dartSdkVersion` and `analyzerVersion` hold in output written with
+/// `toolVersions: false`: a committed snapshot, which must change only when
+/// the analysed code does, not on every SDK or analyzer update.
+const unrecordedToolVersion = 'unrecorded';
+
 /// Serializes analysis results to JSON format.
 class JsonSerializer {
   /// [workspaceRoot] is the enclosing multi-package tree, when the caller
   /// knows it. Supplying it is what lets a path into a *sibling* package be
   /// written portably; see [_JsonWriter._relative].
-  static String encode(AnalysisResult result, {String? workspaceRoot}) {
-    final map = _JsonWriter(workspaceRoot: workspaceRoot).toMap(result);
+  ///
+  /// [toolVersions] `false` writes [unrecordedToolVersion] for the Dart SDK
+  /// and analyzer versions, as paths are written relative: a snapshot.
+  static String encode(
+    AnalysisResult result, {
+    String? workspaceRoot,
+    bool toolVersions = true,
+  }) {
+    final map = toMap(
+      result,
+      workspaceRoot: workspaceRoot,
+      toolVersions: toolVersions,
+    );
     return const JsonEncoder.withIndent('  ').convert(map);
   }
 
   static Map<String, dynamic> toMap(
     AnalysisResult result, {
     String? workspaceRoot,
+    bool toolVersions = true,
   }) {
-    return _JsonWriter(workspaceRoot: workspaceRoot).toMap(result);
+    return _JsonWriter(
+      workspaceRoot: workspaceRoot,
+      toolVersions: toolVersions,
+    ).toMap(result);
   }
 }
 
 class _JsonWriter {
-  _JsonWriter({String? workspaceRoot}) : _workspace = workspaceRoot;
+  _JsonWriter({String? workspaceRoot, this.toolVersions = true})
+    : _workspace = workspaceRoot;
+
+  /// Whether the SDK and analyzer versions are written as they are.
+  final bool toolVersions;
 
   /// The analysed package's root, as an absolute path, or `null` when it
   /// cannot be determined. Every path in the output is written relative to it.
@@ -35,8 +59,12 @@ class _JsonWriter {
     _root = result.rootPackage.rootPath;
     return {
       'id': result.id,
-      'dartSdkVersion': result.dartSdkVersion,
-      'analyzerVersion': result.analyzerVersion,
+      'dartSdkVersion': toolVersions
+          ? result.dartSdkVersion
+          : unrecordedToolVersion,
+      'analyzerVersion': toolVersions
+          ? result.analyzerVersion
+          : unrecordedToolVersion,
       'schemaVersion': result.schemaVersion,
       'rootPackageId': result.rootPackage.id,
       'packages': result.packages.values.map(_package).toList(),

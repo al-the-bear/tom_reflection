@@ -6,7 +6,7 @@ the standalone CLI tools for code analysis and reflection generation.
 ## Projects
 
 | Project | Tool | Target | Description |
-|---------|------|--------|-------------|
+| ------- | ---- | ------ | ----------- |
 | `analyze_analyzer` | Analyzer | analyzer | Analyzes the analyzer package itself |
 | `analyze_dart_overview` | Analyzer | dart_overview | Analyzes the dart_overview fixture |
 | `analyze_tom_core_kernel` | Analyzer | tom_core_kernel | Analyzes tom_core_kernel |
@@ -35,10 +35,12 @@ dart run tom_reflector:reflector
 ```
 
 Both write to stdout unless told otherwise, so regenerating a committed
-snapshot names its file:
+snapshot names its file, and `--snapshot` records the Dart SDK and analyzer
+versions as `unrecorded` (`test/analyzer/tool_versions_test.dart` holds every
+committed snapshot to that):
 
 ```bash
-dart run tom_reflector:reflection_analyzer \
+dart run tom_reflector:reflection_analyzer --snapshot \
   --barrel lib/main.dart --output lib/main.analysis.yaml
 ```
 
@@ -48,7 +50,8 @@ written barrel, which is what shows the generated barrel reaching the same
 surface.
 
 A regenerated snapshot records paths relative to the package it describes, so
-running this on any machine is a no-op when nothing has changed — which is what
+running this on any machine, with any SDK or analyzer version, is a no-op
+when nothing has changed — which is what
 makes a stale one visible as a real diff rather than as a rewrite of somebody's
 home directory.
 
