@@ -1,407 +1,101 @@
-# Analyzer Summary Integration
+# Analyzer Summary Cache
 
-## Overview
+Before it analyzes a package, `reflectiongenerator` builds or reuses
+**analyzer summaries** of the package's dependencies: binary bundles of their
+analysed type information. The analyzer reads a dependency's types from its
+summary instead of parsing and resolving its sources, so a run spends its time
+on the package itself.
 
-This document specifies the integration of Dart analyzer summary caching into the `tom_reflection_generator`. The goal is to dramatically reduce analysis time by pre-generating and caching binary summaries for stable dependencies (pub.dev packages, Flutter SDK, Dart SDK).
+The cache is implemented in
+[tom_analyzer_shared](https://pub.dev/packages/tom_analyzer_shared)
+(`runSummaryCacheStage`, `SummaryCacheManager`, `DependencyResolver`,
+`SummaryGenerator`), which the d4rt bridge generator uses too. Its
+[user guide](https://github.com/al-the-bear/tom_basics/blob/main/tom_analyzer_shared/doc/analyzer_shared.md)
+describes the cache in full; this page says what it means for the reflection
+generator.
 
-**Problem:** The reflection generator currently takes ~21 minutes to process a Flutter project:
-- 816s (13.6 min) building
-- 457s (7.6 min) analyzing
+## What is cached
 
-Most of this time is spent re-analyzing the same stable dependencies (Flutter framework, Dart SDK, pub.dev packages) that don't change between runs.
-
-**Solution:** Generate `.sum` summary files once per package version and reuse them in subsequent runs.
-
-## How Dart Analyzer Summaries Work
-
-### Summary Format
-
-The analyzer uses a binary `PackageBundle` format containing:
-
-1. **Library metadata** - URIs and unit references
-2. **Resolution bytes** - Pre-computed type information, declarations, and element data
-3. **String table** - Deduplicated strings for efficiency
-
-Key classes:
-- `PackageBundleReader` - Reads binary summary files
-- `BundleWriter` - Creates summary bundles from analyzed libraries
-- `SummaryDataStore` - Container that holds multiple loaded summaries
-- `InSummarySource` - Marks a source as coming from a summary (analysis is skipped)
-
-### Automatic Skip Detection
-
-When the analyzer encounters an import/export that resolves to an `InSummarySource`, it:
-1. Wraps it in `LibraryImportWithInSummarySource` or `LibraryExportWithInSummarySource`
-2. Reads element information directly from the summary bytes
-3. **Skips full AST parsing and analysis** for those libraries
-
-This means providing summaries automatically prevents re-analysis of covered packages.
-
-A library read from a summary has elements but no source AST. Where the
-generator needs a declaration's source, it reads the same information from the
-elements instead: a reflector declared in a summary-backed package (such as
-`tomReflector` in the hosted `tom_core_kernel_base`) has its capabilities read
-from a constant instance of it — the annotation that names it, or a `const`
-variable of its library — rather than from its constructor's superinitializer.
-
-## Specification
-
-### Cache Location
-
-```text
-<workspace-root>/.tom/analyzer-cache/{package}@{version}.sum
-```
-
-Examples:
-- `.tom/analyzer-cache/flutter@3.32.0.sum`
-- `.tom/analyzer-cache/dart_core@3.8.0.sum`
-- `.tom/analyzer-cache/provider@6.1.2.sum`
-- `.tom/analyzer-cache/tom_flutter_ui@0.5.3.sum`
-
-**Rationale:** 
-- Workspace-local allows different projects to have different dependency versions
-- Version in filename ensures cache invalidation when dependencies update
-- `.tom/` folder is the standard location for Tom tooling metadata
-
-### Summary Types
-
-| Type | Key Format | Source |
+| Dependency | Cached | Keyed by |
 | --- | --- | --- |
-| **Dart SDK** | `dart_core@{sdk_version}.sum` | `dart:*` libraries from SDK |
-| **Flutter SDK** | `flutter@{flutter_version}.sum` | `package:flutter/*` |
-| **Pub packages** | `{package}@{version}+{closure}.sum` | From pub.dev |
-| **Path packages** | `{package}@path+{content}+{closure}.sum` | Path dependencies, keyed by a hash of their `pubspec.yaml` and `lib/` sources |
-| **The project itself** | Not cached | Analysed from source on every run |
+| The Dart SDK (`dart:` libraries) | yes | the SDK version |
+| `hosted` packages (pub.dev, another pub server) | yes | the locked version |
+| `sdk` packages (`flutter`, ...) | yes | the Flutter or Dart version |
+| `path` packages | yes | a content key: a SHA-256 over the package's `pubspec.yaml` and every `.dart` file under its `lib/` |
+| `git` packages | no | analysed from source |
 
-### Cache Validity
+A package summary's file name also carries a hash of its **dependency
+closure** (every cacheable package it depends on, with its version or content
+key). A changed dependency therefore gives every package depending on it a new
+summary, and a summary is never read against a closure it was not linked
+against. An edited path package gets a new content key, so the first run after
+the edit reads it from its new sources.
 
-A summary is valid when:
-1. The summary file exists at the expected path
-2. The package version in the filename matches the resolved dependency version
-3. The Dart SDK version used to create the summary matches current SDK
+A package without libraries under `lib/` needs no summary. A dependency whose
+summary cannot be built is analysed from source: a missing summary costs time,
+never correctness.
 
-**Cache key components:**
-
-```text
-{package_name}@{package_version}:{sdk_major}.{sdk_minor}
-```
-
-The SDK version is encoded in the summary file itself via `PackageBundleSdk`.
-
-### Generator Integration Flow
+## Where it lives
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│                    Generator Start                           │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage 1: Dependency Discovery                                │
-│ - Parse pubspec.yaml and pubspec.lock                        │
-│ - Resolve all transitive dependencies with versions          │
-│ - Identify Flutter/Dart SDK versions                         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage 2: Summary Cache Check                                 │
-│ - For each versioned dependency:                             │
-│   - Check if .tom/analyzer-cache/{pkg}@{ver}.sum exists      │
-│   - Validate SDK version compatibility                       │
-│ - Build list of missing summaries                            │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage 3: Summary Generation (if needed)                      │
-│ - For each missing summary:                                  │
-│   - Create minimal AnalysisContextCollection for package     │
-│   - Analyze all public library files                         │
-│   - Write summary using BundleWriter                         │
-│   - Save to cache location                                   │
-│ - Progress: "Generating summary for {package}@{version}..."  │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage 4: Cached Analysis Run                                 │
-│ - Load all available summaries into SummaryDataStore         │
-│ - Create AnalysisDriver with externalSummaries parameter     │
-│ - Analyze only user code (summaries auto-skip dependencies)  │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage 5: Reflection Code Generation                          │
-│ - Process analyzed libraries as before                       │
-│ - Generate .reflection.dart files                            │
-└─────────────────────────────────────────────────────────────┘
+<tool cache>/analyzer-cache/<analyzer-major>/<dart-sdk>+d<data-version>/
+    sdk@<dart-sdk>.sum
+    <package>@<version>+<closure-hash>.sum
 ```
 
-## Implementation Plan
+The tool cache is the first of:
 
-### Phase 1: Infrastructure (Estimated: 4-6 hours)
+1. the folder named by the `TOM_TOOL_CACHE` environment variable;
+2. `.tom/` of the workspace root (the nearest folder above the package holding
+   `buildkit_master.yaml`), so every package of a workspace shares one cache;
+3. `.tom/` of the package itself.
 
-#### 1.1 Create Summary Cache Manager
+Each toolchain (analyzer major, Dart SDK and the analyzer's data version) has a
+partition of its own, so an SDK or analyzer update starts with an empty
+partition instead of reading summaries it cannot use. A member of a Dart pub
+workspace is resolved as its workspace root, so member and root share their
+summaries.
 
-**File:** `lib/src/summary/summary_cache_manager.dart`
+## How the generator uses it
 
-```dart
-/// Manages the analyzer summary cache for a workspace.
-class SummaryCacheManager {
-  final String workspaceRoot;
-  final String cacheDirectory;
-  
-  SummaryCacheManager(this.workspaceRoot)
-      : cacheDirectory = p.join(workspaceRoot, '.tom', 'analyzer-cache');
-  
-  /// Returns the cache file path for a package.
-  String getCachePath(String packageName, String version);
-  
-  /// Checks if a valid summary exists for the package.
-  Future<bool> hasSummary(String packageName, String version);
-  
-  /// Loads all available summaries into a SummaryDataStore.
-  Future<SummaryDataStore> loadSummaries(List<PackageDependency> dependencies);
-  
-  /// Writes a summary for a package.
-  Future<void> writeSummary(String packageName, String version, Uint8List bytes);
-}
-```
+`generateReflection` (what `reflectiongenerator` and `buildkit
+:reflectiongenerator` run) calls `runSummaryCacheStage` for the package first,
+with its path dependencies included (`cachePathDependencies: true`). The stage
+reads `pubspec.lock`, builds the summaries that are missing, and returns the
+SDK summary and the package summaries; the generator passes them to
+`StandaloneLibraryResolver` (`sdkSummaryPath`, `librarySummaryPaths`), which
+analyzes the package against them. When the linker regenerates the stale
+reflection segment of a path package, it runs the stage for that package's
+root the same way.
 
-#### 1.2 Create Dependency Resolver
+A dependency read from a summary and one read from source give the same
+generated code: `--no-cache`, a warm cache and `--rebuild-cache` produce
+byte-identical output ([reflection_generator.md](reflection_generator.md),
+*Reproducibility*). `--timings` shows the stage as its own phase.
 
-**File:** `lib/src/summary/dependency_resolver.dart`
+## Options
 
-```dart
-/// Resolves project dependencies with their versions.
-class DependencyResolver {
-  /// Parses pubspec.lock to get exact dependency versions.
-  Future<List<PackageDependency>> resolveVersionedDependencies(String projectRoot);
-  
-  /// Gets Flutter SDK version from flutter --version.
-  Future<String> getFlutterVersion();
-  
-  /// Gets Dart SDK version.
-  String getDartVersion();
-}
+| Option | Effect |
+| --- | --- |
+| `--no-cache` | Skip the stage: every dependency is analysed from source |
+| `--rebuild-cache` | Delete the current partition's summaries, then build them again |
+| `--show-cache-status` | Print the cache folder, its size and a `[CACHED]` / `[MISSING]` line per dependency, then stop without generating |
+| `--cache-only=<package>` | Consider only the named package(s) (repeatable) |
 
-class PackageDependency {
-  final String name;
-  final String version;
-  final String source; // 'hosted', 'git', 'path', 'sdk'
-  final String? path; // For path dependencies
-  final String? contentHash; // For a path dependency keyed by content
+In code they are the `ReflectionGenerationOptions` fields `noCache`,
+`rebuildCache`, `showCacheStatus` and `cacheOnlyPackages`.
 
-  bool get isCacheable =>
-      source == 'hosted' ||
-      source == 'sdk' ||
-      (source == 'path' && contentHash != null);
-}
-```
+## Cleaning up
 
-### Phase 2: Summary Generator (Estimated: 6-8 hours)
+Nothing deletes cache files automatically. `analyzer_cache_gc` from
+tom_analyzer_shared lists the partitions and removes those not used for a
+given number of days (`analyzer_cache_gc list`,
+`analyzer_cache_gc clean --older-than 90`); see the
+[user guide](https://github.com/al-the-bear/tom_basics/blob/main/tom_analyzer_shared/doc/analyzer_shared.md#cleaning-up-analyzer_cache_gc).
 
-#### 2.1 Create Summary Generator
+## API
 
-**File:** `lib/src/summary/summary_generator.dart`
-
-```dart
-/// Generates analyzer summaries for packages.
-class SummaryGenerator {
-  final SummaryCacheManager cacheManager;
-  
-  /// Generates a summary for a single package.
-  /// 
-  /// Creates a temporary AnalysisContextCollection, analyzes
-  /// all public libraries, and writes the summary bundle.
-  Future<void> generateSummary(PackageDependency dependency);
-  
-  /// Generates summaries for all missing dependencies.
-  Future<void> generateMissingSummaries(
-    List<PackageDependency> dependencies,
-    {void Function(String package, int current, int total)? onProgress}
-  );
-}
-```
-
-#### 2.2 Implement Bundle Writing
-
-```dart
-Future<Uint8List> _createSummaryBundle(
-  String packagePath,
-  List<LibraryElement> libraries,
-) async {
-  final bundleWriter = BundleWriter();
-  
-  for (final library in libraries) {
-    bundleWriter.writeLibraryElement(library as LibraryElementImpl);
-  }
-  
-  final result = bundleWriter.finish();
-  return result.resolutionBytes;
-}
-```
-
-### Phase 3: Integration (Estimated: 4-6 hours)
-
-#### 3.1 Modify StandaloneLibraryResolver
-
-**File:** `lib/src/reflection_generator/standalone_resolver.dart`
-
-Add support for external summaries:
-
-```dart
-class StandaloneLibraryResolver implements LibraryResolver {
-  final SummaryDataStore? _externalSummaries;
-  
-  static Future<StandaloneLibraryResolver> create(
-    String projectRoot, {
-    SummaryDataStore? externalSummaries,
-  }) async {
-    // ... existing code ...
-    
-    // Create AnalysisContextCollection with summary support
-    final collection = AnalysisContextCollection(
-      includedPaths: [absolutePath],
-      // Note: Need to use ContextBuilder for external summaries
-    );
-  }
-}
-```
-
-**Challenge:** The standard `AnalysisContextCollection` doesn't directly support `externalSummaries`. We need to use the lower-level `ContextBuilderImpl.createContext()` API or `createAnalysisDriver()` from `build_resolvers.dart`.
-
-#### 3.2 The Summary Stage in the Generation Pipeline
-
-**File:** `lib/src/generation/reflection_generation.dart`
-
-`generateReflection` runs the summary stage before it creates the resolver:
-`runSummaryCacheStage` (from `tom_analyzer_shared`, re-exported by this
-package's `summary.dart`) resolves the project's dependencies, generates the
-summaries that are missing and answers their paths, which
-`StandaloneLibraryResolver.create` takes as `librarySummaryPaths` and
-`sdkSummaryPath`. The `reflectiongenerator` command line and
-`buildkit :reflectiongenerator` both run this pipeline.
-
-#### 3.3 Add CLI Options
-
-```text
---no-cache          Disable summary caching
---rebuild-cache     Force regenerate all summaries
---cache-only PKG    Only cache specific package(s)
---show-cache-status Show which packages have cached summaries
-```
-
-### Phase 4: Testing & Optimization (Estimated: 4-6 hours)
-
-#### 4.1 Unit Tests
-
-- `test/summary/summary_cache_manager_test.dart`
-- `test/summary/dependency_resolver_test.dart`
-- `test/summary/summary_generator_test.dart`
-
-#### 4.2 Integration Tests
-
-- Test with a Flutter project that has many dependencies
-- Verify summaries are correctly loaded and used
-- Verify incremental generation (only missing summaries)
-- Benchmark: Compare time with/without summaries
-
-#### 4.3 Edge Cases
-
-- Handle corrupted summary files
-- Handle SDK version mismatches gracefully
-- Handle packages without proper lib/ structure
-- Handle circular dependencies between summary generation
-
-## Technical Considerations
-
-### SDK Summary
-
-The Dart SDK doesn't need separate summary generation - it should be included in the Flutter SDK summary or use the SDK's own summary mechanism:
-
-```dart
-// The analyzer already supports SDK summaries via:
-var sdk = SummaryBasedDartSdk.forBundle(sdkBundle);
-```
-
-Flutter includes a pre-built SDK summary that we can use.
-
-### Memory Considerations
-
-Loading many large summaries may increase memory usage. Consider:
-- Lazy loading of summaries (load on first access)
-- Memory-mapped file access for large summaries
-- Option to limit cached packages
-
-### Parallel Summary Generation
-
-For initial cache population, generate summaries in parallel:
-
-```dart
-await Future.wait(
-  missingDependencies.map((dep) => summaryGenerator.generateSummary(dep)),
-);
-```
-
-But limit concurrency to avoid overwhelming the system.
-
-### Error Handling
-
-If summary generation fails for a package:
-1. Log a warning but don't fail the build
-2. Fall back to full analysis for that package
-3. Don't cache a broken summary
-
-## Expected Performance Impact
-
-Based on the current breakdown (816s build + 457s analyze):
-
-| Scenario | Expected Time | Notes |
-| --- | --- | --- |
-| First run (cold cache) | ~30 min | All summaries need generation |
-| Second run (warm cache) | ~2-5 min | Only user code analyzed |
-| After pub upgrade | +30s per changed package | Incremental summary generation |
-| After Flutter upgrade | ~15 min | Flutter summary regeneration |
-
-**Target:** Reduce repeat analysis time from 21 minutes to under 5 minutes.
-
-## File Structure
-
-```text
-tom_reflection_generator/
-├── lib/
-│   └── src/
-│       └── summary/
-│           ├── summary_cache_manager.dart
-│           ├── dependency_resolver.dart
-│           ├── summary_generator.dart
-│           └── package_dependency.dart
-├── test/
-│   └── summary/
-│       ├── summary_cache_manager_test.dart
-│       ├── dependency_resolver_test.dart
-│       └── summary_generator_test.dart
-└── doc/
-    └── analyzer_summary_integration.md  (this file)
-```
-
-## Open Questions
-
-1. **SDK Summary Location:** Should SDK summaries be stored globally (`~/.tom/analyzer-cache/`) or per-workspace?
-
-2. **Summary Format Version:** How to handle analyzer version upgrades that change the summary format?
-
-3. **Shared Cache:** Could multiple workspaces share a global cache for common packages?
-
-4. **CI/CD Integration:** Should summaries be committed to a shared repository for CI builds?
-
-## References
-
-- Analyzer source: `~/.pub-cache/hosted/pub.dev/analyzer-{version}/`
-- `package_bundle_format.dart` - Binary format specification
-- `bundle_writer.dart` - How to create summaries
-- `build_resolvers.dart` - Reference implementation for summary loading
-- `context_builder.dart` - How to configure external summaries
+`package:tom_reflection_generator/summary.dart` re-exports tom_analyzer_shared,
+so code that imports it gets `runSummaryCacheStage`, `SummaryCacheManager`,
+`DependencyResolver`, `SummaryGenerator` and the rest of the cache's API from
+there.
