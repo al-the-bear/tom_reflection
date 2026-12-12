@@ -140,7 +140,8 @@ Configuration:
 
   tom_reflection_generator:
     generate_for:
-      - lib/**/*.dart
+      - `lib/**/*.dart`
+    reflection_segment: false
     package: tom_reflection
     extension: .reflection.dart
     use_all_capabilities: false

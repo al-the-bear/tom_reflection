@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.19.4
+
+### Fixed — `--help` prints the `generate_for` glob as written (build_tom helpglob1)
+
+- The help footer's `buildkit.yaml` example printed `- lib//.dart`: console
+  markdown took the glob's asterisks for emphasis. The glob is a code span
+  now, which tom_build_base 2.60.0 writes literally on every help path
+  (RGHELP-1); the example also lists `reflection_segment`.
+
 ## 1.19.3
 
 ### Fixed — the run summary counts a segment the linker regenerated (reflection openrefl2)
