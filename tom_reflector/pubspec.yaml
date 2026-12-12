@@ -15,7 +15,6 @@ dependencies:
   crypto: ^3.0.3
   path: ^1.9.0
   yaml: ^3.1.2
-  build: ^4.0.4
   tom_reflector_model:
     path: ../tom_reflector_model
   # Shared analyzer-tooling utilities. tom_reflector consumes only the runtime
@@ -31,7 +30,6 @@ dependencies:
   tom_build_base: ">=2.19.1"
 
 dev_dependencies:
-  build_runner: ^2.4.12
   lints: ^6.0.0
   mocktail: ^1.0.3
   test: ^1.25.6

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Removed — the build_runner builders (reflection rfxbuilder1)
+
+- `package:tom_reflector/builder.dart` (`analyzerBuilder`,
+  `reflectionBuilder`) and `lib/src/builder/` are gone, with the `build` and
+  `build_runner` dependencies. No `build.yaml` ever declared the builders, so
+  build_runner could not run them; generation is the `reflector` CLI
+  (`buildkit :reflector`). The build examples drop their unused `build` /
+  `build_runner` dev dependencies, and analyzer_demo's README shows the CLI.
+  Last state: `tom_archived/code/261212_tom-reflector-build-runner-builders`.
+
 ### Fixed — the entry-point generator's output compiles without filters (reflection rfxcompile1)
 
 - Without filters the reachability walk reaches SDK-private libraries and

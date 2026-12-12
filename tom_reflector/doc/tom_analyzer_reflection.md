@@ -25,7 +25,7 @@ The Tom Analyzer Reflection System generates runtime reflection capabilities fro
          ▼
 ┌──────────────────────┐      generate      ┌─────────────────────┐
 │  ReflectionModel     │◀───────────────────│  Code Generator     │
-│  (Runtime Mirrors)   │                    │  (build_runner)     │
+│  (Runtime Mirrors)   │                    │  (reflector CLI)    │
 └────────┬─────────────┘                    └─────────────────────┘
          │ use
          ▼
@@ -951,6 +951,6 @@ if (userMirror != null) {
 3. ✅ Define duplicate element handling strategy (this section)
 4. ⏳ Implement ReflectionGenerator
 5. ⏳ Create ReflectionModel bridge
-6. ⏳ Add build_runner support
+6. ✗ build_runner support: not planned; tom_reflector generates with the `reflector` CLI
 7. ⏳ Write comprehensive tests
 8. ⏳ Document usage patterns

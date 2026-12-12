@@ -469,36 +469,10 @@ coverage_config:
 include_private: false
 ```
 
-## build_runner usage
+## build_runner
 
-> tom_reflector has builder factories (`lib/builder.dart`) but declares no
-> builders in a `build.yaml`, so build_runner cannot run them as shown here:
-> the builder key below is not defined anywhere. Use `reflector` (above)
-> instead.
-
-The intended builder configuration in `build.yaml`:
-
-```yaml
-targets:
-  $default:
-    builders:
-      tom_analyzer:tom_analyzer_reflection:
-        options:
-          entry_points:
-            - lib/my_app.dart
-          output: lib/my_app
-          filters:
-            - exclude:
-                packages:
-                  - flutter
-                  - dart:*
-```
-
-Then run:
-
-```bash
-dart run build_runner build
-```
+tom_reflector has no build_runner builders: generate with `reflector` (above)
+or `buildkit :reflector`.
 
 ## Consuming the reflection index
 

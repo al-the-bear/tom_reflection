@@ -1,5 +1,5 @@
 name: analyzer_demo
-description: Demo project showing tom_reflector working with build_runner
+description: Demo project showing tom_reflector analysis and reflection on one sample library
 version: 1.0.0
 publish_to: none
 
@@ -11,5 +11,3 @@ dependencies:
   tom_reflector:
     path: ../../..
 
-dev_dependencies:
-  build_runner: ^2.4.15
