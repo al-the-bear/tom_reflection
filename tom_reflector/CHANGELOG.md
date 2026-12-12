@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Fixed — `reflector --entry` works from the command line (reflection rfxdocopts1)
+
+- The executor cast the `--entry` value to `List<String>`, but the parser
+  stores a single occurrence as a String: every `reflector -e <file>` threw.
+  Entry points are now read from one value, a repeated option and
+  comma-separated lists (`reflectorEntryPoints`), and joined onto the
+  project as absolute normalized paths (run inside a project, its path ends
+  in `/.`, which the analyzer refused).
+- The usage guides (`doc/reflector_usage_guide.md`,
+  `doc/analyzer_usage_guide.md`) list the tools' current options and
+  examples: no `--config`, `--root`, `--workspace-recursion` or git-order
+  options; the navigation options as `--help` shows them; `--list` / `-l`
+  (handled, though `--help` does not show it). The entry-point keys
+  (`filters`, `dependency_config`, `coverage_config`, ...) are documented as
+  the programmatic API's (`tom_analyzer.yaml`, `ReflectionConfig`): the CLI's
+  entry-point mode reads no configuration.
+
 ### Fixed — an analysis records the versions that produced it (reflection rgver1)
 
 - `AnalysisResult.dartSdkVersion` is the Dart SDK the analysis ran on

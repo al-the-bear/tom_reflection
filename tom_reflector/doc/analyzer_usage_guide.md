@@ -24,15 +24,15 @@ Guide to analyzing Dart code with `reflection_analyzer`, the analyzer command of
 
 ## Overview
 
-Tom Analyzer is a standalone CLI tool that analyzes Dart barrel files and produces structured code information in YAML or JSON format. It reads configuration from `buildkit.yaml` files and supports multi-project workspace scanning via the standard Tom build navigation system.
+`reflection_analyzer` is a standalone CLI tool that analyzes a Dart package's barrel file and writes the structured result (the tom_reflector_model `AnalysisResult`) as YAML or JSON. It reads the optional `tom_analyzer:` section of `buildkit.yaml` and scans multi-project workspaces with the standard Tom build navigation.
 
 ### Key Features
 
 - **Barrel file analysis** — Resolves exports, re-exports, and type information
 - **YAML/JSON output** — Machine-readable structured analysis results
-- **Multi-project support** — Scans workspaces for projects with `tom_analyzer:` configuration
+- **Multi-project support** — Runs every Dart project below the scan; a project without a `tom_analyzer:` section is analyzed from its `lib/<package>.dart`
 - **Standard navigation** — Uses `tom_build_base` navigation options (`-R`, `-s`, `-p`, etc.)
-- **Config-driven** — All settings in `buildkit.yaml` with CLI overrides
+- **Config-driven** — Settings in `buildkit.yaml`, overridden on the command line
 
 ---
 
@@ -62,7 +62,7 @@ tom_reflector had before its rename, `tom_analyzer:` and `tom_analyzer.yaml`.
 
 ## Quick Start
 
-### 1. Create a `buildkit.yaml` in your project
+### 1. Optionally, name the barrel in `buildkit.yaml`
 
 ```yaml
 tom_analyzer:
@@ -70,14 +70,16 @@ tom_analyzer:
     - lib/my_package.dart
 ```
 
+Without it the barrel is `lib/<package-name>.dart`.
+
 ### 2. Run the analyzer
 
 ```bash
 # From the project directory
-analyzer
+reflection_analyzer
 
 # Or scan the whole workspace
-analyzer -R
+reflection_analyzer -R
 ```
 
 ### 3. Output
@@ -91,20 +93,29 @@ By default, analysis output is written to stdout in YAML format. Use `--output` 
 ### Tool Options
 
 | Option | Short | Default | Description |
-|--------|-------|---------|-------------|
-| `--config=<path>` | `-c` | `buildkit.yaml` | Path to config file |
-| `--barrel=<path>` | | *(from config)* | Barrel file to analyze (overrides config) |
+| --- | --- | --- | --- |
+| `--barrel=<path>` | | *(config, else `lib/<package>.dart`)* | Barrel file to analyze |
 | `--output=<path>` | | *(stdout)* | Output file path |
 | `--format=<fmt>` | `-f` | `yaml` | Output format: `yaml` or `json` |
 | `--snapshot` | | off | Record the Dart SDK and analyzer versions as `unrecorded`, for a committed snapshot |
-| `--verbose` | `-v` | `false` | Enable verbose output |
-| `--list` | `-l` | `false` | List projects that would be processed (no action) |
-| `--help` | `-h` | | Show help message |
+
+### Common Options
+
+| Option | Short | Description |
+| --- | --- | --- |
+| `--verbose` | `-v` | Verbose output |
+| `--dry-run` | `-n` | Show what would be written, write nothing |
+| `--list` | `-l` | List the projects the run would visit, run nothing (not shown by `--help`) |
+| `--help` | `-h` | Show the help |
+| `--version` | | Show the version |
+| `--completion=<shell>` | | Print a completion script (`bash`, `zsh` or `fish`) |
+| `--dump-definitions` | | Print the tool's definition as YAML |
+| `--nested` | | Single-project mode for a tool started by another (no traversal) |
 
 ### Subcommands
 
 | Command | Description |
-|---------|-------------|
+| --- | --- |
 | `help` | Show full usage information |
 | `version` | Show version information |
 
@@ -113,7 +124,8 @@ By default, analysis output is written to stdout in YAML format. Use `--output` 
 CLI flags override `buildkit.yaml` values:
 
 1. `buildkit.yaml` `tom_analyzer:` section is loaded first
-2. `--barrel` overrides `barrels` from config
+2. `--barrel` overrides `barrels` from config; without either, the barrel is
+   `lib/<package-name>.dart`
 3. `--output` overrides `output_file` from config
 4. `--format` overrides `output_format` from config
 5. `workspace_root` defaults to the project path if not set
@@ -162,7 +174,7 @@ tom_analyzer:
 ### Configuration Reference
 
 | Key | Type | Default | Description |
-|-----|------|---------|-------------|
+| --- | --- | --- | --- |
 | `barrels` | `List<String>` | `[]` | Barrel file(s) to analyze |
 | `output_format` | `String` | `'yaml'` | Output format: `yaml` or `json` |
 | `output_file` | `String?` | `null` | Output file path (null = stdout) |
@@ -175,47 +187,41 @@ tom_analyzer:
 
 ## Navigation Options
 
-Tom Analyzer uses the standard `tom_build_base` navigation system, shared across all Tom build tools. For full details on execution modes, project discovery, and all navigation flags, see the [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) and the [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md).
-
-### Execution Modes
-
-| Mode | Trigger | Description |
-|------|---------|-------------|
-| **Project Mode** | *(default)* | Runs from current directory with `-s . -r -b` defaults |
-| **Workspace Mode** | `-R`, `-s <path>`, `-i`, `-o` | Runs from workspace root |
+`reflection_analyzer` uses the standard `tom_build_base` navigation system, shared across all Tom build tools. For full details on execution modes, project discovery, and all navigation flags, see the [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) and the [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md).
 
 ### Navigation Flags
 
 | Option | Short | Description |
-|--------|-------|-------------|
-| `--scan=<path>` | `-s` | Scan directory for projects |
-| `--recursive` | `-r` | Scan directories recursively |
-| `--build-order` | `-b` | Sort projects in dependency build order |
-| `--project=<pattern>` | `-p` | Project(s) to run (comma-separated, globs supported) |
-| `--root[=<path>]` | `-R` | Workspace root (bare: auto-detected, with path: specified) |
-| `--workspace-recursion` | `-w` | Shell out to sub-workspaces instead of skipping |
-| `--inner-first-git` | `-i` | Scan git repos, process innermost (deepest) first |
-| `--outer-first-git` | `-o` | Scan git repos, process outermost (shallowest) first |
-| `--exclude=<glob>` | `-x` | Exclude patterns (path-based globs) |
-| `--exclude-projects=<pattern>` | | Exclude projects by name or path |
-| `--recursion-exclude=<glob>` | | Exclude patterns during recursive scan |
+| --- | --- | --- |
+| `--scan=<path>` | `-s` | Starting path(s) of the scan; several comma-separated |
+| `--recursive` | `-r` | Also scan inside projects for nested projects (test fixtures) |
+| `--not-recursive` | | Do not recurse (overrides `-r`) |
+| `--recursion-exclude=<pattern>` | | Patterns to skip during descent |
+| `--project=<pattern>` | `-p` | Project names or IDs to include |
+| `--exclude-projects=<name>` | | Project names to exclude |
+| `--exclude=<pattern>` | `-x` | Path patterns to exclude |
+| `--group=<name>` | | Only projects of these groups (git repositories, `buildkit_group.yaml` folders) |
+| `--nature=<name>` | | Only projects of these natures (`dart_package`, ...) |
+| `--allow-empty` | | Succeed when a `--project` selector matches nothing |
+| `--build-order` | `-b` | Dependency order (the default) |
+| `--include-dev` / `--exclude-dev` | | Count `dev_dependencies` in the order, or not (the default) |
+| `--no-skip` | | Ignore skip markers (`tom_skip.yaml`, `_skip.yaml`) |
+| `--test` / `--test-only` | | Include `zom_` test projects / only those |
+| `--execution-root=<path>` | `-R` | The workspace root to run from; bare `-R` finds it |
+| `--jobs=<n>` | | Projects run at once where they are independent |
+| `--modes=<mode>` | | Active modes for mode-specific defines (`DEV`, `CI`) |
 
 ### Default Behavior
 
-When no explicit navigation options are provided, the tool applies:
-
-```
---scan . --recursive --build-order
-```
-
-This scans the current directory tree for projects with `tom_analyzer:` sections in their `buildkit.yaml`, sorted in dependency order.
+Run in a project directory, the tool analyzes that project. Run in a folder
+that holds several, it visits every Dart project below it in dependency
+order; `reflection_analyzer --list` shows which.
 
 ### Project Detection
 
-A directory is recognized as a Tom Analyzer project when it has:
-
-1. A `pubspec.yaml` file
-2. A `buildkit.yaml` file with a `tom_analyzer:` section
+Every Dart project (a folder with a `pubspec.yaml`) is analyzed; its
+`buildkit.yaml` `tom_analyzer:` section, when it has one, names the barrel and
+the other settings.
 
 ---
 
@@ -225,49 +231,52 @@ A directory is recognized as a Tom Analyzer project when it has:
 
 ```bash
 # Analyze current project (reads buildkit.yaml)
-analyzer
+reflection_analyzer
 
 # Analyze with verbose output
-analyzer -v
+reflection_analyzer -v
 ```
 
 ### Workspace Operations
 
 ```bash
 # Process all projects from workspace root
-analyzer -R
+reflection_analyzer -R
 
-# List all analyzer projects in workspace
-analyzer -R -l
+# List the projects a workspace run would visit
+reflection_analyzer -R -l
 
 # Process specific project by name
-analyzer -p my_package
+reflection_analyzer -p my_package
 
 # Process projects matching a glob pattern
-analyzer -p "tom_*" -r
+reflection_analyzer -p "tom_*" -r
 ```
 
 ### Output Control
 
 ```bash
 # Override barrel on command line
-analyzer --barrel lib/my_lib.dart
+reflection_analyzer --barrel lib/my_lib.dart
 
 # Output as JSON
-analyzer --barrel lib/my_lib.dart --format json
+reflection_analyzer --barrel lib/my_lib.dart --format json
 
 # Write to file
-analyzer --output doc/analysis.yaml
+reflection_analyzer --output doc/analysis.yaml
+
+# A committed snapshot: no tool versions in it
+reflection_analyzer --snapshot --output lib/main.analysis.yaml
 ```
 
 ### Scanning
 
 ```bash
 # Scan a specific directory recursively
-analyzer -s packages/ -r
+reflection_analyzer -s packages/ -r
 
 # Scan excluding certain projects
-analyzer -R --exclude-projects "test_*"
+reflection_analyzer -R --exclude-projects "test_*"
 ```
 
 ---
@@ -286,7 +295,7 @@ Same structure as YAML but in JSON format. Useful for programmatic consumption.
 
 ## Related Tools
 
-- **Tom Reflector** — Generates `.r.dart` reflection code from analysis results. See [reflector_usage_guide.md](reflector_usage_guide.md).
+- **`reflector`** — Generates `.r.dart` reflection code. See [reflector_usage_guide.md](reflector_usage_guide.md).
 - **Tom Build Base** — Shared navigation infrastructure used by all Tom build tools.
   - [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) — Full reference for execution modes and navigation options
   - [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md) — Configuration loading, project discovery, and tool creation

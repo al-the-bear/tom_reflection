@@ -320,6 +320,62 @@ void main() {
         await tempDir.delete(recursive: true);
       }
     });
+
+    test('REF-EXE-6: --entry from the command line runs entry-point mode',
+        () async {
+      // A single `-e` reaches the executor as a String and a repeated one as
+      // a List: the executor cast both to List<String> and threw, so `--entry`
+      // never worked from the command line (reflection rfxdocopts1).
+      final tempDir = await createWorkspaceTempDir('reflector_entry_');
+      try {
+        await File(p.join(tempDir.path, 'pubspec.yaml')).writeAsString(
+          'name: ref_entry_test\nversion: 1.0.0\n'
+          'environment:\n  sdk: ^3.0.0\n',
+        );
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .create(recursive: true);
+        await File(p.join(tempDir.path, 'lib', 'main.dart'))
+            .writeAsString('library;\n\nclass Gadget {}\n');
+        final pubGet = await Process.run(
+          Platform.resolvedExecutable,
+          ['pub', 'get'],
+          workingDirectory: tempDir.path,
+        );
+        expect(pubGet.exitCode, 0, reason: 'pub get: ${pubGet.stderr}');
+        // The project path as the CLI passes it when run inside the project
+        // (`<project>/.`): the entry point must still reach the analyzer as
+        // an absolute normalized path.
+        final context = createTestContext(
+          path: p.join(tempDir.path, '.'),
+          executionRoot: tempDir.parent.path,
+        );
+
+        final args = CliArgParser(toolDefinition: reflectorTool)
+            .parse(['-e', 'lib/main.dart', '--output', 'lib/main.r.dart']);
+        final result = await ReflectorExecutor().execute(context, args);
+
+        expect(result.success, isTrue, reason: result.error);
+        final output = File(p.join(tempDir.path, 'lib', 'main.r.dart'));
+        expect(output.existsSync(), isTrue);
+        expect(output.readAsStringSync(), contains('Gadget'));
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('REF-EXE-7: entry points are read from one value, a repeated option '
+        'and comma-separated lists', () {
+      List<String> parsed(List<String> argv) => reflectorEntryPoints(
+            CliArgParser(toolDefinition: reflectorTool)
+                .parse(argv)
+                .extraOptions['entry'],
+          );
+      expect(parsed([]), isEmpty);
+      expect(parsed(['-e', 'lib/a.dart']), ['lib/a.dart']);
+      expect(parsed(['-e', 'lib/a.dart,lib/b.dart']), ['lib/a.dart', 'lib/b.dart']);
+      expect(parsed(['-e', 'lib/a.dart', '--entry', 'lib/b.dart, lib/c.dart']),
+          ['lib/a.dart', 'lib/b.dart', 'lib/c.dart']);
+    });
   });
 
   // ===========================================================================

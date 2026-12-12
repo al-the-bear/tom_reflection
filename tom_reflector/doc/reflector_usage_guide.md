@@ -24,14 +24,14 @@ Tom Reflector is a standalone CLI tool that generates `.r.dart` reflection files
 - **Legacy mode** — Analyzes a barrel file and generates reflection data for all exports
 - **Entry point mode** — Performs reachability analysis from entry points with rich filtering and dependency control
 
-Configuration is read from `buildkit.yaml` files and the tool supports multi-project workspace scanning via the standard Tom build navigation system.
+Barrel mode reads its configuration from the `tom_reflector:` section of a project's `buildkit.yaml`; entry-point mode takes its entry points and output from the command line. The tool scans multi-project workspaces with the standard Tom build navigation.
 
 ### Key Features
 
 - **Two generation modes** — Legacy barrel-based and new entry-point-based reflection
 - **Rich filtering** — Include/exclude by package, annotation, path, type, or element
 - **Dependency resolution** — Configurable transitive dependency following (superclasses, interfaces, mixins, type arguments, code bodies)
-- **Multi-project support** — Scans workspaces for projects with `tom_reflector:` configuration
+- **Multi-project support** — Runs every project below the scan that has a `tom_reflector:` section (or every one, when `--barrel` or `--entry` names the input)
 - **Standard navigation** — Uses `tom_build_base` navigation options (`-R`, `-s`, `-p`, etc.)
 
 ---
@@ -43,7 +43,7 @@ Configuration is read from `buildkit.yaml` files and the tool supports multi-pro
 After workspace compilation, the binary is available at:
 
 ```bash
-~/.tom/bin/<platform>/reflector
+$TOM_BINARY_PATH/<platform>/reflector
 ```
 
 ### Running from Source
@@ -51,7 +51,7 @@ After workspace compilation, the binary is available at:
 ```bash
 cd tom_reflector
 dart pub get
-dart run bin/tom_reflector.dart [options]
+dart run bin/reflector.dart [options]
 ```
 
 ### Via Buildkit
@@ -93,19 +93,31 @@ Generates `lib/my_package.r.dart` alongside the barrel file.
 ### Tool Options
 
 | Option | Short | Default | Description |
-|--------|-------|---------|-------------|
-| `--config=<path>` | `-c` | `buildkit.yaml` | Path to config file |
-| `--entry=<file>` | `-e` | | Entry point file(s) — can repeat, comma-separated. Triggers new reflection mode |
-| `--barrel=<path>` | | *(from config)* | Barrel file for legacy mode (overrides config) |
-| `--output=<path>` | | *(auto-derived)* | Output file path |
-| `--verbose` | `-v` | `false` | Enable verbose output |
-| `--list` | `-l` | `false` | List projects that would be processed (no action) |
-| `--help` | `-h` | | Show help message |
+| --- | --- | --- | --- |
+| `--entry=<file>` | `-e` | | Entry point file(s); repeat it or separate with commas. Switches to entry-point mode |
+| `--barrel=<path>` | | *(from config)* | Barrel file for barrel mode (overrides the config's `barrels`) |
+| `--output=<path>` | | *(derived)* | Output file path (`.r.dart` is appended when missing) |
+
+### Common Options
+
+| Option | Short | Description |
+| --- | --- | --- |
+| `--verbose` | `-v` | Verbose output |
+| `--dry-run` | `-n` | Show what would be written, write nothing |
+| `--list` | `-l` | List the projects the run would visit, run nothing (not shown by `--help`) |
+| `--help` | `-h` | Show the help |
+| `--version` | | Show the version |
+| `--completion=<shell>` | | Print a completion script (`bash`, `zsh` or `fish`) |
+| `--dump-definitions` | | Print the tool's definition as YAML |
+| `--nested` | | Single-project mode for a tool started by another (no traversal) |
+
+The navigation options (which projects run, in which order) are in
+[Navigation Options](#navigation-options).
 
 ### Subcommands
 
 | Command | Description |
-|---------|-------------|
+| --- | --- |
 | `help` | Show full usage information |
 | `version` | Show version information |
 
@@ -114,7 +126,7 @@ Generates `lib/my_package.r.dart` alongside the barrel file.
 1. `buildkit.yaml` `tom_reflector:` section is loaded first
 2. `--barrel` overrides `barrels` from config
 3. `--output` overrides derived output path
-4. `--entry` **bypasses** barrel-based config entirely and switches to entry-point mode
+4. `--entry` **bypasses** barrel-based config entirely and switches to entry-point mode; that mode takes only the entry points and `--output` from the command line (see [Entry Point Configuration](#entry-point-configuration-programmatic-api))
 
 ---
 
@@ -135,50 +147,56 @@ tom_reflector:
 
 See [analyzer_usage_guide.md](analyzer_usage_guide.md#configuration-reference) for the full configuration reference — all keys are shared.
 
-### Entry Point Mode Configuration
+### Entry Point Configuration (Programmatic API)
 
-For advanced reflection with entry-point analysis:
+The CLI's entry-point mode (`--entry`) reads no configuration: it uses the
+default filters, dependency and coverage settings. The keys below are read by
+the programmatic API: `ReflectionConfig.load()` reads them as top-level keys
+of `tom_analyzer.yaml` in the working directory (or a file it is given), and
+`ReflectionConfig.fromMap()` from a map; `ReflectionGenerator` and
+`MultiEntryGenerator` then generate with them. In `buildkit.yaml` they have no
+effect.
 
 ```yaml
-tom_reflector:
-  entry_points:
-    - lib/my_app.dart
-  output: lib/generated/reflection.r.dart
+# tom_analyzer.yaml
+entry_points:
+  - lib/my_app.dart
+output: lib/generated/reflection.r.dart
 
-  defaults:
-    exclude_packages:
-      - 'dart.*'
-    include_annotations:
-      - Reflectable
+defaults:
+  exclude_packages:
+    - 'dart.*'
+  include_annotations:
+    - Reflectable
 
-  filters:
-    - include:
-        packages: ['my_package']
-    - exclude:
-        annotations: ['DoNotReflect']
+filters:
+  - include:
+      packages: ['my_package']
+  - exclude:
+      annotations: ['DoNotReflect']
 
-  dependency_config:
-    superclasses:
-      enabled: true
-      depth: -1
-    interfaces:
-      enabled: true
-    mixins:
-      enabled: true
-    type_arguments:
-      enabled: true
-    code_bodies:
-      enabled: false
+dependency_config:
+  superclasses:
+    enabled: true
+    depth: -1
+  interfaces:
+    enabled: true
+  mixins:
+    enabled: true
+  type_arguments:
+    enabled: true
+  code_bodies:
+    enabled: false
 
-  coverage_config:
-    instance_members:
-      enabled: true
-    static_members:
-      enabled: true
-    constructors:
-      enabled: true
-    metadata:
-      enabled: true
+coverage_config:
+  instance_members:
+    enabled: true
+  static_members:
+    enabled: true
+  constructors:
+    enabled: true
+  metadata:
+    enabled: true
 ```
 
 ### Entry Point Configuration Reference
@@ -186,7 +204,7 @@ tom_reflector:
 #### Top-Level Keys
 
 | Key | Type | Default | Description |
-|-----|------|---------|-------------|
+| --- | --- | --- | --- |
 | `entry_points` | `List<String>` | `[]` | Entry point files for reachability analysis |
 | `output` | `String?` | *(derived from entry point)* | Output file path (`.r.dart` appended automatically) |
 | `include_private` | `bool` | `false` | Whether to include private members |
@@ -194,7 +212,7 @@ tom_reflector:
 #### Defaults
 
 | Key | Type | Default | Description |
-|-----|------|---------|-------------|
+| --- | --- | --- | --- |
 | `defaults.exclude_packages` | `List<String>` | `[]` | Package globs to always exclude |
 | `defaults.include_packages` | `List<String>` | `[]` | Package globs to always include |
 | `defaults.include_annotations` | `List<String>` | `[]` | Annotations that trigger automatic inclusion |
@@ -220,7 +238,7 @@ filters:
 Controls transitive dependency resolution:
 
 | Section | Key | Type | Default | Description |
-|---------|-----|------|---------|-------------|
+| --- | --- | --- | --- | --- |
 | `superclasses` | `enabled` | `bool` | `true` | Include superclasses |
 | | `depth` | `int` | `-1` | Depth limit (-1 = unlimited) |
 | | `external_depth` | `int` | `2` | Max packages deep to follow |
@@ -253,7 +271,7 @@ Controls transitive dependency resolution:
 Controls what invokers/declarations to generate:
 
 | Section | Key | Type | Default | Description |
-|---------|-----|------|---------|-------------|
+| --- | --- | --- | --- | --- |
 | `instance_members` | `enabled` | `bool` | `true` | Generate instance member invokers |
 | | `pattern` | `String?` | `null` | Glob pattern for member names |
 | | `annotations` | `List<String>` | `[]` | Only annotated members |
@@ -274,7 +292,7 @@ Controls what invokers/declarations to generate:
 #### Source Extraction (Optional)
 
 | Key | Type | Default | Description |
-|-----|------|---------|-------------|
+| --- | --- | --- | --- |
 | `source_extraction.enabled` | `bool` | `false` | Enable source extraction |
 | `source_extraction.include_source_code` | `bool` | `false` | Include full source code |
 | `source_extraction.include_doc_comments` | `bool` | `true` | Include doc comments |
@@ -306,12 +324,12 @@ reflector --barrel lib/my_lib.dart
 
 ### Entry Point Mode (New)
 
-Triggered by `--entry` on the CLI or `entry_points:` in config.
+Triggered by `--entry` on the CLI (or, in the programmatic API, by `entry_points:`).
 
 - Performs reachability analysis from entry point files
-- Rich filtering with include/exclude rules
-- Full transitive dependency resolution
-- Fine-grained coverage control
+- Rich filtering with include/exclude rules, transitive dependency resolution
+  and fine-grained coverage control: through the programmatic API; the CLI
+  uses the defaults
 - Uses `MultiEntryGenerator` for output
 - Output: per-entry `.r.dart` files, or combined via `output`
 
@@ -329,10 +347,10 @@ reflector -e lib/my_app.dart --output lib/generated/reflection.r.dart
 ### Mode Comparison
 
 | Aspect | Legacy (Barrel) | Entry Point |
-|--------|----------------|-------------|
-| Trigger | `barrels:` / `--barrel` | `entry_points:` / `--entry` |
+| --- | --- | --- |
+| Trigger | `barrels:` / `--barrel` | `--entry` (API: `entry_points:`) |
 | Analysis | Barrel exports | Reachability from entry points |
-| Filtering | `follow_re_exports`, `skip_re_exports` | Rich include/exclude filters |
+| Filtering | `follow_re_exports`, `skip_re_exports` | Rich include/exclude filters (API) |
 | Dependencies | Re-exports only | Superclasses, interfaces, mixins, type args, code bodies |
 | Coverage | Generates everything | Configurable per category |
 | Source extraction | Not supported | Optional |
@@ -342,38 +360,44 @@ reflector -e lib/my_app.dart --output lib/generated/reflection.r.dart
 
 ## Navigation Options
 
-Tom Reflector uses the standard `tom_build_base` navigation system, shared across all Tom build tools. The options are identical to [Tom Analyzer navigation](analyzer_usage_guide.md#navigation-options). For full details on execution modes, project discovery, and all navigation flags, see the [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) and the [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md).
+Tom Reflector uses the standard `tom_build_base` navigation system, shared across all Tom build tools. `reflection_analyzer` has the same ones ([its navigation options](analyzer_usage_guide.md#navigation-options)). For full details on execution modes, project discovery, and all navigation flags, see the [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) and the [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md).
 
 ### Quick Reference
 
 | Option | Short | Description |
-|--------|-------|-------------|
-| `--scan=<path>` | `-s` | Scan directory for projects |
-| `--recursive` | `-r` | Scan directories recursively |
-| `--build-order` | `-b` | Sort projects in dependency build order |
-| `--project=<pattern>` | `-p` | Project(s) to run (comma-separated, globs) |
-| `--root[=<path>]` | `-R` | Workspace root (bare: auto-detected) |
-| `--workspace-recursion` | `-w` | Shell out to sub-workspaces |
-| `--inner-first-git` | `-i` | Process innermost git repos first |
-| `--outer-first-git` | `-o` | Process outermost git repos first |
-| `--exclude=<glob>` | `-x` | Exclude patterns |
-| `--exclude-projects` | | Exclude projects by name/path |
-| `--recursion-exclude` | | Exclude during recursive scan |
+| --- | --- | --- |
+| `--scan=<path>` | `-s` | Starting path(s) of the scan; several comma-separated |
+| `--recursive` | `-r` | Also scan inside projects for nested projects (test fixtures) |
+| `--not-recursive` | | Do not recurse (overrides `-r`) |
+| `--recursion-exclude=<pattern>` | | Patterns to skip during descent |
+| `--project=<pattern>` | `-p` | Project names or IDs to include |
+| `--exclude-projects=<name>` | | Project names to exclude |
+| `--exclude=<pattern>` | `-x` | Path patterns to exclude |
+| `--group=<name>` | | Only projects of these groups (git repositories, `buildkit_group.yaml` folders) |
+| `--nature=<name>` | | Only projects of these natures (`dart_package`, ...) |
+| `--allow-empty` | | Succeed when a `--project` selector matches nothing |
+| `--build-order` | `-b` | Dependency order (the default) |
+| `--include-dev` / `--exclude-dev` | | Count `dev_dependencies` in the order, or not (the default) |
+| `--no-skip` | | Ignore skip markers (`tom_skip.yaml`, `_skip.yaml`) |
+| `--test` / `--test-only` | | Include `zom_` test projects / only those |
+| `--execution-root=<path>` | `-R` | The workspace root to run from; bare `-R` finds it |
+| `--jobs=<n>` | | Projects run at once where they are independent |
+| `--modes=<mode>` | | Active modes for mode-specific defines (`DEV`, `CI`) |
 
 ### Default Behavior
 
-When no navigation options are provided:
-
-```
---scan . --recursive --build-order
-```
+Run in a project directory, the tool runs that project. Run in a folder that
+holds several, it visits the projects below it in dependency order;
+`reflector --list` shows which.
 
 ### Project Detection
 
 A directory is recognized as a Tom Reflector project when it has:
 
 1. A `pubspec.yaml` file
-2. A `buildkit.yaml` file with a `tom_reflector:` section
+2. A `buildkit.yaml` file with a `tom_reflector:` section, unless `--barrel`
+   or `--entry` names the input: then every project the run visits is
+   processed
 
 ---
 
@@ -432,12 +456,12 @@ reflector -e lib/my_app.dart --output lib/generated/reflection.r.dart
 
 ## Related Tools
 
-- **Tom Analyzer** — Analyzes Dart barrel files and produces structured output. See [analyzer_usage_guide.md](analyzer_usage_guide.md).
+- **`reflection_analyzer`** — Analyzes a package's public API and writes it as YAML or JSON. See [analyzer_usage_guide.md](analyzer_usage_guide.md).
 - **Tom Build Base** — Shared navigation infrastructure used by all Tom build tools.
   - [CLI Tools Navigation Guide](../../../basics/tom_build_base/doc/cli_tools_navigation.md) — Full reference for execution modes and navigation options
   - [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md) — Configuration loading, project discovery, and tool creation
 
 ```bash
-# Run analyzer instead of reflector
-dart run tom_reflector --help
+# Run the analyzer instead of the reflector
+reflection_analyzer --help
 ```

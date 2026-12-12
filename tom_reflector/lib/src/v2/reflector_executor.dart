@@ -17,6 +17,22 @@ import 'output_writer.dart';
 
 const _toolKey = 'tom_reflector';
 
+/// The entry points `--entry` / `-e` names: the parser stores one occurrence
+/// as a String and a repeated option as a List, and each value may list
+/// several files separated by commas.
+List<String> reflectorEntryPoints(Object? value) {
+  final values = switch (value) {
+    null => const <String>[],
+    final Iterable<Object?> list => [for (final item in list) '$item'],
+    _ => ['$value'],
+  };
+  return [
+    for (final item in values)
+      for (final entry in item.split(','))
+        if (entry.trim().isNotEmpty) entry.trim(),
+  ];
+}
+
 // =============================================================================
 // Reflector Executor
 // =============================================================================
@@ -25,7 +41,7 @@ const _toolKey = 'tom_reflector';
 class ReflectorExecutor extends CommandExecutor {
   @override
   Future<ItemResult> execute(CommandContext context, CliArgs args) async {
-    final entryPoints = args.extraOptions['entry'] as List<String>? ?? const [];
+    final entryPoints = reflectorEntryPoints(args.extraOptions['entry']);
     final barrelOverride = args.extraOptions['barrel'] as String?;
     final outputPath = args.extraOptions['output'] as String?;
 
@@ -239,8 +255,12 @@ List<String> _generatedOutputs(String projectPath) {
 /// A path the command line gives, taken relative to the project it names
 /// (as `--barrel` is), not to the directory the tool was started in: a scan
 /// visits projects other than the working directory.
-String _inProject(String projectPath, String path) =>
-    p.isAbsolute(path) ? path : p.join(projectPath, path);
+/// [path] (absolute, or relative to [projectPath]) as an absolute normalized
+/// path: the analyzer refuses anything else, and the CLI passes a project path
+/// such as `<project>/.` when run inside the project.
+String _inProject(String projectPath, String path) => p.normalize(
+  p.absolute(p.isAbsolute(path) ? path : p.join(projectPath, path)),
+);
 
 String _ensureRdartExtension(String path) {
   return path.endsWith('.r.dart') ? path : '$path.r.dart';
