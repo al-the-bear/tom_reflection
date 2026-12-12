@@ -1,6 +1,6 @@
 # Tom Analyzer Model - Copilot Guidelines
 
-**Project:** `tom_analyzer_model`  
+**Project:** `tom_reflector_model`  
 **Type:** Dart Package
 
 ## Applicable Guidelines

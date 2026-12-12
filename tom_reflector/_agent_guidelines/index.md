@@ -1,6 +1,6 @@
 # Tom Analyzer Project Guidelines
 
-**Project:** `tom_analyzer`  
+**Project:** `tom_reflector`  
 **Type:** CLI Tool
 
 ## Global Guidelines
@@ -40,7 +40,7 @@
 ## Related Packages
 
 - [tom_build_base](../../../basics/tom_build_base/) — Shared CLI infrastructure (navigation, project discovery)
-- [tom_analyzer_model](../../tom_reflector_model/) — Analyzer data models
+- [tom_reflector_model](../../tom_reflector_model/) — Analyzer data models
 
 ## Dependencies
 

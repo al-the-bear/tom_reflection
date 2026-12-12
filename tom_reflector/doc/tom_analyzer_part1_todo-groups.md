@@ -1,5 +1,12 @@
 # Tom Analyzer - Grouped Open TODOs
 
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
+> This plan is kept as written: read `tom_analyzer` as tom_reflector and
+> `bin/tom_analyzer.dart` as `bin/reflector.dart` / `bin/reflection_analyzer.dart`.
+
 Suggested execution order for open items from tom_analyzer_part1_todo.md.
 
 | Order | Group | Step | Todo | Short description | Done |

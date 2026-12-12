@@ -1,10 +1,10 @@
 # Implementation Hints — tom_build_base Integration
 
-This document describes the relationship between `tom_analyzer` and the shared CLI infrastructure from `tom_build_base`.
+This document describes the relationship between `tom_reflector` and the shared CLI infrastructure from `tom_build_base`.
 
 ## Overview
 
-`tom_analyzer` provides Dart code analysis tooling:
+`tom_reflector` provides Dart code analysis tooling:
 - **analyzer** CLI — Code analysis with AST introspection
 - **reflector** CLI — Reflection metadata generation
 

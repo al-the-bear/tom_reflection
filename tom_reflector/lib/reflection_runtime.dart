@@ -1,7 +1,7 @@
 /// Tom Analyzer Reflection Runtime Library.
 ///
 /// This library provides the runtime support for reflection generated
-/// by the tom_analyzer reflection generator. It includes:
+/// by the tom_reflector reflection generator. It includes:
 ///
 /// - Mirror classes for types, members, and parameters
 /// - Trait interfaces for common capabilities

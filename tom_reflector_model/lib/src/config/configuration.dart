@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
-/// Configuration for tom_analyzer CLI and builder.
+/// Configuration of tom_reflector's analyzer tool and builder. The analyzer
+/// tool's buildkit section and config file keep the package's former name,
+/// `tom_analyzer:` and `tom_analyzer.yaml`.
 class TomAnalyzerConfig {
   final List<String> barrels;
   final String outputFormat;

@@ -1,5 +1,12 @@
 # Tom Analyzer - Phase 1 Implementation TODO
 
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
+> This plan is kept as written: read `tom_analyzer` as tom_reflector and
+> `bin/tom_analyzer.dart` as `bin/reflector.dart` / `bin/reflection_analyzer.dart`.
+
 **Status:** Ready to implement
 **Estimated time:** 2-3 weeks
 **Dependencies:** None

@@ -1,8 +1,11 @@
-# Tom Analyzer Design Document
+# Tom Reflector Design Document
 
 > **This is the original design record, not a description of the current code.**
 > It was written before the implementation, under the package's former name
-> `tom_analyzer`, and is kept because it records the reasoning behind the
+> `tom_analyzer` (tom_reflector_model was `tom_analyzer_model`); the names in it
+> are the current ones, and no `tom_analyzer` package exists. Only the analyzer
+> tool's buildkit section and configuration file keep the old name:
+> `tom_analyzer:` and `tom_analyzer.yaml`. It is kept because it records the reasoning behind the
 > model — the intent a reader needs when a design question comes back. The code
 > has diverged from it and the document is not maintained to follow: the
 > package is `tom_reflector`; `AnalysisResult.timestamp` and
@@ -17,7 +20,7 @@
 
 ## Overview
 
-**tom_analyzer** is a comprehensive Dart code analysis tool that captures complete analyzer results for import barrels and generates structured object models. It serves three roles:
+**tom_reflector** is a comprehensive Dart code analysis tool that captures complete analyzer results for import barrels and generates structured object models. It serves three roles:
 
 1. **Standalone CLI tool** - Analyze projects from command line
 2. **build_runner builder** - Integrate analysis into build pipeline
@@ -51,11 +54,11 @@ The analyzer produces a complete snapshot of a codebase's structure, serializabl
 ### Package Structure
 
 ```
-tom_analyzer/
+tom_reflector/
 ├── bin/
-│   └── tom_analyzer.dart          # CLI entry point
+│   └── reflector.dart             # CLI entry point (also reflection_analyzer.dart)
 ├── lib/
-│   ├── tom_analyzer.dart          # Main library export
+│   ├── tom_reflector.dart         # Main library export
 │   ├── src/
 │   │   ├── analyzer/              # Analysis engine
 │   │   │   ├── analyzer_runner.dart
@@ -213,7 +216,7 @@ class AnalysisResult {
   /// Analyzer version
   String analyzerVersion;
   
-  /// tom_analyzer schema version (for backwards compatibility)
+  /// tom_reflector schema version (for backwards compatibility)
   String schemaVersion;
   
   /// Root package being analyzed (direct reference)
@@ -612,7 +615,7 @@ class PackageInfo {
   /// Unique ID for serialization
   String id;
   
-  /// Package name (e.g., 'tom_analyzer')
+  /// Package name (e.g., 'tom_reflector')
   String name;
   
   /// Package version
@@ -654,7 +657,7 @@ class LibraryInfo {
   /// Unique ID for serialization
   String id;
   
-  /// Library URI (package:tom_analyzer/tom_analyzer.dart)
+  /// Library URI (package:tom_reflector/tom_reflector.dart)
   Uri uri;
   
   /// Package this library belongs to (direct reference)
@@ -796,7 +799,7 @@ class ClassInfo extends TypeDeclaration {
   /// Class name
   String name;
   
-  /// Fully qualified name (package:tom_analyzer/src/model.ClassInfo)
+  /// Fully qualified name (package:tom_reflector/src/model.ClassInfo)
   String qualifiedName;
   
   /// Source library (direct reference)
@@ -1863,9 +1866,9 @@ The object model uses **direct object references** for ease of use in memory, bu
 **ID Format:** `@{type}:{qualified-name}` for stable, human-readable IDs:
 ```yaml
 # Examples:
-@lib:package:tom_analyzer/tom_analyzer.dart
-@class:package:tom_analyzer/model.ClassInfo
-@method:package:tom_analyzer/model.ClassInfo.findClass
+@lib:package:tom_reflector/tom_reflector.dart
+@class:package:tom_reflector/model.ClassInfo
+@method:package:tom_reflector/model.ClassInfo.findClass
 ```
 
 ### Tree-Based YAML Example
@@ -1880,10 +1883,10 @@ analyzerVersion: '8.4.1'
 
 # Root package with inlined structure
 rootPackage:
-  '@id': '@package:tom_analyzer'
-  name: tom_analyzer
+  '@id': '@package:tom_reflector'
+  name: tom_reflector
   version: 1.0.0
-  rootPath: /path/to/tom_analyzer
+  rootPath: /path/to/tom_reflector
   isRoot: true
   
   # Dependencies are cross-references
@@ -1893,13 +1896,13 @@ rootPackage:
   
   # Libraries are owned, so inlined
   libraries:
-    - '@id': '@lib:package:tom_analyzer/tom_analyzer.dart'
-      uri: package:tom_analyzer/tom_analyzer.dart
+    - '@id': '@lib:package:tom_reflector/tom_reflector.dart'
+      uri: package:tom_reflector/tom_reflector.dart
       
       # Main source file (owned)
       mainSourceFile:
-        '@id': '@file:lib/tom_analyzer.dart'
-        path: lib/tom_analyzer.dart
+        '@id': '@file:lib/tom_reflector.dart'
+        path: lib/tom_reflector.dart
         isPart: false
         lines: 150
         contentHash: sha256:abc123...
@@ -1913,12 +1916,12 @@ rootPackage:
       
       # Classes are owned by library, so inlined
       classes:
-        - '@id': '@class:package:tom_analyzer/tom_analyzer.TomAnalyzer'
+        - '@id': '@class:package:tom_reflector/tom_reflector.TomAnalyzer'
           name: TomAnalyzer
-          qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer
+          qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer
           
           location:
-            filePath: lib/tom_analyzer.dart
+            filePath: lib/tom_reflector.dart
             line: 10
             column: 7
             offset: 250
@@ -1941,9 +1944,9 @@ rootPackage:
           
           # Constructors are owned, inlined
           constructors:
-            - '@id': '@ctor:package:tom_analyzer/tom_analyzer.TomAnalyzer.'
+            - '@id': '@ctor:package:tom_reflector/tom_reflector.TomAnalyzer.'
               name: ''
-              qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer.
+              qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer.
               isConst: false
               isFactory: false
               isExternal: false
@@ -1952,12 +1955,12 @@ rootPackage:
           
           # Methods are owned, inlined
           methods:
-            - '@id': '@method:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel'
+            - '@id': '@method:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel'
               name: analyzeBarrel
-              qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel
+              qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel
               
               location:
-                filePath: lib/tom_analyzer.dart
+                filePath: lib/tom_reflector.dart
                 line: 15
                 column: 10
               
@@ -1971,13 +1974,13 @@ rootPackage:
                 # Type arguments are owned (part of this type)
                 typeArguments:
                   - name: AnalysisResult
-                    qualifiedName: package:tom_analyzer/model.AnalysisResult
+                    qualifiedName: package:tom_reflector/model.AnalysisResult
                     # Cross-reference to class in same package
-                    resolvedElement: '@class:package:tom_analyzer/model.AnalysisResult'
+                    resolvedElement: '@class:package:tom_reflector/model.AnalysisResult'
               
               # Parameters are owned, inlined
               parameters:
-                - '@id': '@param:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel.barrelPath'
+                - '@id': '@param:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel.barrelPath'
                   name: barrelPath
                   type:
                     name: String
@@ -2011,9 +2014,9 @@ rootPackage:
           annotations: []
         
         # Another class in same library
-        - '@id': '@class:package:tom_analyzer/model.AnalysisResult'
+        - '@id': '@class:package:tom_reflector/model.AnalysisResult'
           name: AnalysisResult
-          qualifiedName: package:tom_analyzer/model.AnalysisResult
+          qualifiedName: package:tom_reflector/model.AnalysisResult
           documentation: Comprehensive analysis results
           
           # Superclass reference to dart:core
@@ -2026,10 +2029,10 @@ rootPackage:
             - name: findClass
               returnType:
                 name: ClassInfo
-                qualifiedName: package:tom_analyzer/model.ClassInfo
+                qualifiedName: package:tom_reflector/model.ClassInfo
                 isNullable: true
                 # Reference to another class in same library
-                resolvedElement: '@class:package:tom_analyzer/model.ClassInfo'
+                resolvedElement: '@class:package:tom_reflector/model.ClassInfo'
               parameters:
                 - name: qualifiedName
                   type:
@@ -2038,46 +2041,46 @@ rootPackage:
       
       # Top-level functions owned by library, inlined
       functions:
-        - '@id': '@func:package:tom_analyzer/tom_analyzer.createAnalyzer'
+        - '@id': '@func:package:tom_reflector/tom_reflector.createAnalyzer'
           name: createAnalyzer
-          qualifiedName: package:tom_analyzer/tom_analyzer.createAnalyzer
+          qualifiedName: package:tom_reflector/tom_reflector.createAnalyzer
           returnType:
             name: TomAnalyzer
-            qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer
+            qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer
             # Reference to class in same library
-            resolvedElement: '@class:package:tom_analyzer/tom_analyzer.TomAnalyzer'
+            resolvedElement: '@class:package:tom_reflector/tom_reflector.TomAnalyzer'
           parameters: []
           isAsync: false
       
       # Top-level variables
       variables:
-        - '@id': '@var:package:tom_analyzer/tom_analyzer.defaultOptions'
+        - '@id': '@var:package:tom_reflector/tom_reflector.defaultOptions'
           name: defaultOptions
-          qualifiedName: package:tom_analyzer/tom_analyzer.defaultOptions
+          qualifiedName: package:tom_reflector/tom_reflector.defaultOptions
           type:
             name: AnalyzerOptions
-            qualifiedName: package:tom_analyzer/options.AnalyzerOptions
+            qualifiedName: package:tom_reflector/options.AnalyzerOptions
           isConst: true
           isFinal: true
       
       # Imports are cross-references
       imports:
-        - importingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
+        - importingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
           importedLibrary: '@lib:dart:core'
           prefix: null
           isDeferred: false
           show: null
           hide: null
         
-        - importingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
+        - importingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
           importedLibrary: '@lib:package:analyzer/dart/analysis/analysis_context.dart'
           prefix: null
           isDeferred: false
       
       # Exports are cross-references
       exports:
-        - exportingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
-          exportedLibrary: '@lib:package:tom_analyzer/model.dart'
+        - exportingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
+          exportedLibrary: '@lib:package:tom_reflector/model.dart'
           show: null
           hide: null
 
@@ -2547,9 +2550,9 @@ The serialization supports both formats since they're structurally compatible:
 '@id': '@result:0'
 schemaVersion: '1.0.0'
 rootPackage:
-  name: tom_analyzer
+  name: tom_reflector
   libraries:
-    - uri: package:tom_analyzer/tom_analyzer.dart
+    - uri: package:tom_reflector/tom_reflector.dart
       classes:
         - name: TomAnalyzer
           methods:
@@ -2562,9 +2565,9 @@ rootPackage:
   "@id": "@result:0",
   "schemaVersion": "1.0.0",
   "rootPackage": {
-    "name": "tom_analyzer",
+    "name": "tom_reflector",
     "libraries": [{
-      "uri": "package:tom_analyzer/tom_analyzer.dart",
+      "uri": "package:tom_reflector/tom_reflector.dart",
       "classes": [{
         "name": "TomAnalyzer",
         "methods": [{
@@ -2623,22 +2626,22 @@ Analyze a Dart project or barrel file:
 
 ```bash
 # Analyze a barrel file
-tom_analyzer analyze lib/tom_analyzer.dart
+tom_reflector analyze lib/tom_reflector.dart
 
 # Analyze with specific output
-tom_analyzer analyze lib/tom_analyzer.dart -o analysis.json
+tom_reflector analyze lib/tom_reflector.dart -o analysis.json
 
 # Analyze multiple barrels
-tom_analyzer analyze lib/tom_analyzer.dart lib/builder.dart -o analysis.json
+tom_reflector analyze lib/tom_reflector.dart lib/builder.dart -o analysis.json
 
 # Analyze entire package
-tom_analyzer analyze --package
+tom_reflector analyze --package
 
 # Include dependencies
-tom_analyzer analyze --package --include-deps
+tom_reflector analyze --package --include-deps
 
 # Pretty-print to stdout
-tom_analyzer analyze lib/tom_analyzer.dart --format pretty
+tom_reflector analyze lib/tom_reflector.dart --format pretty
 ```
 
 #### diff
@@ -2646,7 +2649,7 @@ tom_analyzer analyze lib/tom_analyzer.dart --format pretty
 Compare two analysis results:
 
 ```bash
-tom_analyzer diff old_analysis.json new_analysis.json
+tom_reflector diff old_analysis.json new_analysis.json
 ```
 
 #### query
@@ -2655,13 +2658,13 @@ Query analysis results:
 
 ```bash
 # Find all classes
-tom_analyzer query analysis.json --classes
+tom_reflector query analysis.json --classes
 
 # Find specific class
-tom_analyzer query analysis.json --class AnalysisResult
+tom_reflector query analysis.json --class AnalysisResult
 
 # Find all public APIs
-tom_analyzer query analysis.json --public-api
+tom_reflector query analysis.json --public-api
 ```
 
 ### Configuration File
@@ -2680,7 +2683,7 @@ This allows copying configuration between files with only indentation adjustment
 # Analysis configuration
 # This EXACT structure (minus indentation) is used in build.yaml
 barrels:
-  - lib/tom_analyzer.dart
+  - lib/tom_reflector.dart
   - lib/builder.dart
 
 include_dependencies: false
@@ -2711,7 +2714,7 @@ dev_dependencies:
 
 builders:
   tom_analyzer:
-    import: "package:tom_analyzer/builder.dart"
+    import: "package:tom_reflector/builder.dart"
     builder_factories: ["analyzerBuilder"]
     build_extensions: {".dart": [".analysis.yaml"]}
     auto_apply: none
@@ -2729,7 +2732,7 @@ targets:
         options:
           # IDENTICAL to tom_analyzer.yaml (just indented)
           barrels:
-            - lib/tom_analyzer.dart
+            - lib/tom_reflector.dart
             - lib/builder.dart
           
           include_dependencies: false
@@ -2782,7 +2785,7 @@ targets:
 dart run build_runner build
 ```
 
-This generates `lib/tom_analyzer.analysis.json` with analysis results.
+This generates `lib/tom_reflector.analysis.json` with analysis results.
 
 ## Library API
 
@@ -2790,7 +2793,7 @@ This generates `lib/tom_analyzer.analysis.json` with analysis results.
 
 ```dart
 import 'dart:io';
-import 'package:tom_analyzer/tom_analyzer.dart';
+import 'package:tom_reflector/tom_reflector.dart';
 import 'package:yaml/yaml.dart';
 
 void main() async {
@@ -2799,7 +2802,7 @@ void main() async {
   
   // Analyze a barrel
   final result = await analyzer.analyzeBarrel(
-    barrelPath: 'lib/tom_analyzer.dart',
+    barrelPath: 'lib/tom_reflector.dart',
     workspaceRoot: '/path/to/project',
   );
   
@@ -2883,7 +2886,7 @@ void main() async {
 ```dart
 // Find all public classes in a package
 final publicClasses = result.libraries
-    .where((lib) => lib.packageName == 'tom_analyzer')
+    .where((lib) => lib.packageName == 'tom_reflector')
     .expand((lib) => lib.classes)
     .where((cls) => !cls.name.startsWith('_'));
 
@@ -2914,10 +2917,10 @@ analyzerVersion: '8.4.1'
 
 # Root package is serialized as full tree
 rootPackage:
-  '@id': '@package:tom_analyzer'
-  name: tom_analyzer
+  '@id': '@package:tom_reflector'
+  name: tom_reflector
   version: 1.0.0
-  rootPath: /path/to/tom_analyzer
+  rootPath: /path/to/tom_reflector
   isRoot: true
   
   # Dependencies are ID references
@@ -2927,13 +2930,13 @@ rootPackage:
   # Libraries are owned - full tree structure
   libraries:
     # Library 1: Main library
-    - '@id': '@lib:package:tom_analyzer/tom_analyzer.dart'
-      uri: package:tom_analyzer/tom_analyzer.dart
+    - '@id': '@lib:package:tom_reflector/tom_reflector.dart'
+      uri: package:tom_reflector/tom_reflector.dart
       
       # Source files are owned - inlined
       mainSourceFile:
-        '@id': '@file:lib/tom_analyzer.dart'
-        path: lib/tom_analyzer.dart
+        '@id': '@file:lib/tom_reflector.dart'
+        path: lib/tom_reflector.dart
         isPart: false
         lines: 150
         contentHash: sha256:abc123...
@@ -2949,12 +2952,12 @@ rootPackage:
       
       # Classes are owned - full tree with all members
       classes:
-        - '@id': '@class:package:tom_analyzer/tom_analyzer.TomAnalyzer'
+        - '@id': '@class:package:tom_reflector/tom_reflector.TomAnalyzer'
           name: TomAnalyzer
-          qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer
+          qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer
           
           location:
-            filePath: lib/tom_analyzer.dart
+            filePath: lib/tom_reflector.dart
             line: 10
             column: 7
             offset: 250
@@ -2982,11 +2985,11 @@ rootPackage:
           
           # Constructors are owned - inlined
           constructors:
-            - '@id': '@ctor:package:tom_analyzer/tom_analyzer.TomAnalyzer.'
+            - '@id': '@ctor:package:tom_reflector/tom_reflector.TomAnalyzer.'
               name: ''
-              qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer.
+              qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer.
               location:
-                filePath: lib/tom_analyzer.dart
+                filePath: lib/tom_reflector.dart
                 line: 11
                 column: 3
               documentation: Creates a new TomAnalyzer instance
@@ -3000,12 +3003,12 @@ rootPackage:
           
           # Methods are owned - inlined with all details
           methods:
-            - '@id': '@method:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel'
+            - '@id': '@method:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel'
               name: analyzeBarrel
-              qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel
+              qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel
               
               location:
-                filePath: lib/tom_analyzer.dart
+                filePath: lib/tom_reflector.dart
                 line: 15
                 column: 10
                 offset: 350
@@ -3027,16 +3030,16 @@ rootPackage:
                 # Type arguments are owned (part of type), inlined
                 typeArguments:
                   - name: AnalysisResult
-                    qualifiedName: package:tom_analyzer/model.AnalysisResult
+                    qualifiedName: package:tom_reflector/model.AnalysisResult
                     isNullable: false
                     # Cross-reference to class in same package
-                    resolvedElement: '@class:package:tom_analyzer/model.AnalysisResult'
+                    resolvedElement: '@class:package:tom_reflector/model.AnalysisResult'
                     # Definition library reference
-                    definitionLibrary: '@lib:package:tom_analyzer/model.dart'
+                    definitionLibrary: '@lib:package:tom_reflector/model.dart'
               
               # Parameters are owned - full details inlined
               parameters:
-                - '@id': '@param:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel.barrelPath'
+                - '@id': '@param:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel.barrelPath'
                   name: barrelPath
                   type:
                     name: String
@@ -3050,7 +3053,7 @@ rootPackage:
                   documentation: Path to the barrel file
                   annotations: []
                 
-                - '@id': '@param:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel.workspaceRoot'
+                - '@id': '@param:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel.workspaceRoot'
                   name: workspaceRoot
                   type:
                     name: String
@@ -3081,20 +3084,20 @@ rootPackage:
       
       # Top-level functions are owned - inlined
       functions:
-        - '@id': '@func:package:tom_analyzer/tom_analyzer.createAnalyzer'
+        - '@id': '@func:package:tom_reflector/tom_reflector.createAnalyzer'
           name: createAnalyzer
-          qualifiedName: package:tom_analyzer/tom_analyzer.createAnalyzer
+          qualifiedName: package:tom_reflector/tom_reflector.createAnalyzer
           location:
-            filePath: lib/tom_analyzer.dart
+            filePath: lib/tom_reflector.dart
             line: 50
             column: 1
           documentation: Factory function to create a configured analyzer
           returnType:
             name: TomAnalyzer
-            qualifiedName: package:tom_analyzer/tom_analyzer.TomAnalyzer
+            qualifiedName: package:tom_reflector/tom_reflector.TomAnalyzer
             isNullable: false
             # Reference to class in same library
-            resolvedElement: '@class:package:tom_analyzer/tom_analyzer.TomAnalyzer'
+            resolvedElement: '@class:package:tom_reflector/tom_reflector.TomAnalyzer'
           parameters: []
           typeParameters: []
           isAsync: false
@@ -3104,18 +3107,18 @@ rootPackage:
       
       # Top-level variables are owned - inlined
       variables:
-        - '@id': '@var:package:tom_analyzer/tom_analyzer.defaultOptions'
+        - '@id': '@var:package:tom_reflector/tom_reflector.defaultOptions'
           name: defaultOptions
-          qualifiedName: package:tom_analyzer/tom_analyzer.defaultOptions
+          qualifiedName: package:tom_reflector/tom_reflector.defaultOptions
           location:
-            filePath: lib/tom_analyzer.dart
+            filePath: lib/tom_reflector.dart
             line: 8
             column: 1
           documentation: Default analyzer options
           type:
             name: AnalyzerOptions
-            qualifiedName: package:tom_analyzer/options.AnalyzerOptions
-            resolvedElement: '@class:package:tom_analyzer/options.AnalyzerOptions'
+            qualifiedName: package:tom_reflector/options.AnalyzerOptions
+            resolvedElement: '@class:package:tom_reflector/options.AnalyzerOptions'
           isFinal: true
           isConst: true
           isLate: false
@@ -3128,7 +3131,7 @@ rootPackage:
       # Imports are cross-references to other libraries
       imports:
         - '@id': '@import:0'
-          importingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
+          importingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
           importedLibrary: '@lib:dart:async'
           prefix: null
           isDeferred: false
@@ -3137,7 +3140,7 @@ rootPackage:
           documentation: null
         
         - '@id': '@import:1'
-          importingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
+          importingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
           importedLibrary: '@lib:package:analyzer/dart/analysis/analysis_context.dart'
           prefix: null
           isDeferred: false
@@ -3147,8 +3150,8 @@ rootPackage:
       # Exports are cross-references
       exports:
         - '@id': '@export:0'
-          exportingLibrary: '@lib:package:tom_analyzer/tom_analyzer.dart'
-          exportedLibrary: '@lib:package:tom_analyzer/model.dart'
+          exportingLibrary: '@lib:package:tom_reflector/tom_reflector.dart'
+          exportedLibrary: '@lib:package:tom_reflector/model.dart'
           show: null
           hide: ['_internal']
           documentation: null
@@ -3182,26 +3185,26 @@ The same structure in JSON format:
   "dartSdkVersion": "3.10.4",
   "analyzerVersion": "8.4.1",
   "rootPackage": {
-    "@id": "@package:tom_analyzer",
-    "name": "tom_analyzer",
+    "@id": "@package:tom_reflector",
+    "name": "tom_reflector",
     "version": "1.0.0",
     "libraries": [
       {
-        "@id": "@lib:package:tom_analyzer/tom_analyzer.dart",
-        "uri": "package:tom_analyzer/tom_analyzer.dart",
+        "@id": "@lib:package:tom_reflector/tom_reflector.dart",
+        "uri": "package:tom_reflector/tom_reflector.dart",
         "classes": [
           {
-            "@id": "@class:package:tom_analyzer/tom_analyzer.TomAnalyzer",
+            "@id": "@class:package:tom_reflector/tom_reflector.TomAnalyzer",
             "name": "TomAnalyzer",
             "methods": [
               {
-                "@id": "@method:package:tom_analyzer/tom_analyzer.TomAnalyzer.analyzeBarrel",
+                "@id": "@method:package:tom_reflector/tom_reflector.TomAnalyzer.analyzeBarrel",
                 "name": "analyzeBarrel",
                 "returnType": {
                   "name": "Future",
                   "typeArguments": [{
                     "name": "AnalysisResult",
-                    "resolvedElement": "@class:package:tom_analyzer/model.AnalysisResult"
+                    "resolvedElement": "@class:package:tom_reflector/model.AnalysisResult"
                   }]
                 }
               }
@@ -3321,14 +3324,14 @@ for (final library in analysis.libraries.values) {
 
 ## Phase 2: Reflective Runtime Model
 
-After capturing the analysis results, **tom_analyzer** can generate executable Dart code that provides a complete reflective API. This allows runtime instantiation, method invocation, and type introspection without using dart:mirrors.
+After capturing the analysis results, **tom_reflector** can generate executable Dart code that provides a complete reflective API. This allows runtime instantiation, method invocation, and type introspection without using dart:mirrors.
 
 ### Generated Reflection API
 
 For each analyzed library, generate a reflection wrapper:
 
 ```dart
-// Generated: lib/tom_analyzer.reflection.g.dart
+// Generated: lib/tom_reflector.reflection.g.dart
 class TomAnalyzerReflection {
   /// Create an instance of any class by name
   dynamic createInstance(String className, {
@@ -3466,7 +3469,7 @@ dynamic _invokeTomAnalyzerMethod(
 final Map<String, ClassMetadata> _classMetadata = {
   'TomAnalyzer': ClassMetadata(
     name: 'TomAnalyzer',
-    qualifiedName: 'package:tom_analyzer/tom_analyzer.TomAnalyzer',
+    qualifiedName: 'package:tom_reflector/tom_reflector.TomAnalyzer',
     constructors: [
       ConstructorMetadata(name: '', parameters: []),
       ConstructorMetadata(
@@ -3513,7 +3516,7 @@ final Map<String, ClassMetadata> _classMetadata = {
 #### Dynamic Instance Creation
 
 ```dart
-import 'package:tom_analyzer/tom_analyzer.reflection.g.dart';
+import 'package:tom_reflector/tom_reflector.reflection.g.dart';
 
 void main() {
   final reflection = TomAnalyzerReflection();
@@ -3652,13 +3655,13 @@ targets:
 
 ```bash
 # Analyze and generate reflection code
-tom_analyzer reflect lib/tom_analyzer.dart -o lib/tom_analyzer.reflection.g.dart
+tom_reflector reflect lib/tom_reflector.dart -o lib/tom_reflector.reflection.g.dart
 
 # Generate reflection for multiple libraries
-tom_analyzer reflect lib/**/*.dart --output-dir lib/generated/
+tom_reflector reflect lib/**/*.dart --output-dir lib/generated/
 
 # Generate with specific features
-tom_analyzer reflect lib/my_lib.dart --features instantiation,metadata
+tom_reflector reflect lib/my_lib.dart --features instantiation,metadata
 ```
 
 ### Type-Safe Reflection Wrappers
@@ -4211,7 +4214,7 @@ Phase 6 (Testing) - Can run in parallel with all phases
 
 ## Conclusion
 
-tom_analyzer provides a comprehensive solution for capturing and reusing Dart analyzer results. The three-mode approach (CLI, builder, library) makes it flexible for different use cases, while the JSON serialization enables offline consumption of analysis data.
+tom_reflector provides a comprehensive solution for capturing and reusing Dart analyzer results. The three-mode approach (CLI, builder, library) makes it flexible for different use cases, while the JSON serialization enables offline consumption of analysis data.
 
 The design prioritizes:
 - **Completeness**: Capture all relevant analyzer information

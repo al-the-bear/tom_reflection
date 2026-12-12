@@ -1,6 +1,6 @@
 # Dart Language Overview
 
-A comprehensive collection of Dart language feature demonstrations, used for testing the `tom_analyzer` code analysis and reflection generation tools.
+A comprehensive collection of Dart language feature demonstrations, used for testing the `tom_reflector` code analysis and reflection generation tools.
 
 ## Purpose
 
@@ -33,14 +33,14 @@ This package demonstrates all major Dart language features:
 dart run lib/run_dart_overview.dart
 ```
 
-## Usage with tom_analyzer
+## Usage with tom_reflector
 
 ### Analysis
 ```bash
-dart run tom_analyzer analyze --barrel dart_overview/lib/run_dart_overview.dart --format yaml
+dart run tom_reflector analyze --barrel dart_overview/lib/run_dart_overview.dart --format yaml
 ```
 
 ### Reflection Generation
 ```bash
-dart run tom_analyzer reflect --barrel dart_overview/lib/run_dart_overview.dart --output dart_overview.r.dart
+dart run tom_reflector reflect --barrel dart_overview/lib/run_dart_overview.dart --output dart_overview.r.dart
 ```

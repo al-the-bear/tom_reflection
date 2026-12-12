@@ -1,6 +1,6 @@
 # Build Examples
 
-These test projects demonstrate how to use the `tom_analyzer` package with
+These test projects demonstrate how to use the `tom_reflector` package with
 the standalone CLI tools for code analysis and reflection generation.
 
 ## Projects

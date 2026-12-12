@@ -19,7 +19,7 @@ const _toolKey = 'tom_analyzer';
 // Analyzer Executor
 // =============================================================================
 
-/// Default executor for the tom_analyzer tool (single-command).
+/// Default executor for the analyzer tool (`tom_analyzer`, single-command).
 class AnalyzerExecutor extends CommandExecutor {
   @override
   Future<ItemResult> execute(CommandContext context, CliArgs args) async {

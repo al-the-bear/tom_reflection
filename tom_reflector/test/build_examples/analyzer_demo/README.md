@@ -1,6 +1,6 @@
 # Analyzer Demo
 
-A self-contained test project demonstrating tom_analyzer working with build_runner.
+A self-contained test project demonstrating tom_reflector working with build_runner.
 
 ## What it Contains
 

@@ -3,7 +3,7 @@ import 'package:tom_reflector/tom_reflector.dart';
 void main() async {
   final analyzer = TomAnalyzer();
   final result = await analyzer.analyzeBarrel(
-    barrelPath: 'lib/tom_analyzer.dart',
+    barrelPath: 'lib/tom_reflector.dart',
   );
 
   print('=== Static Analyzer Element Counts ===');

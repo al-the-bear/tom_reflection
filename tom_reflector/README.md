@@ -263,7 +263,7 @@ its own generator emitting `*.reflection.dart`.
 - Reflection guide: [`doc/reflection_user_guide.md`](doc/reflection_user_guide.md)
 - Analyzer usage & config reference: [`doc/analyzer_usage_guide.md`](doc/analyzer_usage_guide.md)
 - Implementation notes: [`doc/reflection_implementation.md`](doc/reflection_implementation.md)
-- Design (pre-rename `tom_analyzer`): [`doc/tom_analyzer_design.md`](doc/tom_analyzer_design.md)
+- Design record: [`doc/tom_analyzer_design.md`](doc/tom_analyzer_design.md)
 - Analyzer element API: generated on demand by `dart run tool/extract_analyzer_element_api.dart`,
   which writes `analyzer_element_api.md` / `.json` under the workspace's `ztmp/tom_reflector/`
 
@@ -274,9 +274,12 @@ its own generator emitting `*.reflection.dart`.
 - Codegen mode (`*.r.dart`): [`reflector_reflection_introduction_sample`](../tom_reflection_samples/reflector_reflection_introduction_sample/README.md)
   → [`reflector_reflection_advanced_sample`](../tom_reflection_samples/reflector_reflection_advanced_sample/README.md)
 
-> **Naming note:** some `doc/` files predate the `tom_analyzer → tom_reflector`
-> rename and still say "tom_analyzer"/"tom_analyzer_model". Read those names as
-> the pre-rename identity of `tom_reflector`/`tom_reflector_model`.
+> **Naming note:** tom_reflector was called `tom_analyzer`, and
+> tom_reflector_model `tom_analyzer_model`, before the rename; no `tom_analyzer`
+> package exists. The docs use the current names; files named `tom_analyzer_*`
+> keep their old file names, and the plans among them (`*_todo*.md`) their
+> original wording. Only the analyzer tool's buildkit section and configuration
+> file keep the old name: `tom_analyzer:` and `tom_analyzer.yaml`.
 
 ## Performance measurements
 

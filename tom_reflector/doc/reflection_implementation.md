@@ -1,4 +1,9 @@
-# Tom Analyzer Reflection Implementation
+# Tom Reflector Reflection Implementation
+
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
 
 This document describes the reflection system design, API, and implementation details.
 
@@ -2361,7 +2366,7 @@ This format is based on the proven `tom_reflection` package which handles projec
 ```dart
 // Generated: my_app.reflection.dart
 
-import 'package:tom_analyzer/reflection_runtime.dart' as r;
+import 'package:tom_reflector/reflection_runtime.dart' as r;
 import 'package:my_app/models/user.dart' as p0;
 import 'package:my_app/models/order.dart' as p1;
 

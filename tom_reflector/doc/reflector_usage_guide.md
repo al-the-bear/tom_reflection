@@ -49,7 +49,7 @@ After workspace compilation, the binary is available at:
 ### Running from Source
 
 ```bash
-cd tom_analyzer
+cd tom_reflector
 dart pub get
 dart run bin/tom_reflector.dart [options]
 ```
@@ -439,5 +439,5 @@ reflector -e lib/my_app.dart --output lib/generated/reflection.r.dart
 
 ```bash
 # Run analyzer instead of reflector
-dart run tom_analyzer --help
+dart run tom_reflector --help
 ```

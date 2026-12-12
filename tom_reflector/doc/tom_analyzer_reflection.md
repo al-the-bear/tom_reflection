@@ -1,4 +1,9 @@
-# Tom Analyzer Reflection System
+# Tom Reflector Reflection System
+
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
 
 ## Overview
 
@@ -143,9 +148,9 @@ class FieldMirror<TClass, TField> {
 Following tom_reflection's pattern, we generate **one data file** containing lookup tables and factory functions:
 
 ```dart
-// lib/generated/tom_analyzer.reflection.dart (GENERATED)
+// lib/generated/tom_reflector.reflection.dart (GENERATED)
 
-import 'package:tom_analyzer/tom_analyzer.dart' as prefix0;
+import 'package:tom_reflector/tom_reflector.dart' as prefix0;
 import 'package:tom_reflection/mirrors.dart' as m;
 import 'package:tom_reflection/generated.dart' as r;
 
@@ -279,8 +284,8 @@ const tomAnalyzerReflector = TomAnalyzerReflector();
 ### Type-Safe Reflection
 
 ```dart
-import 'package:tom_analyzer/tom_analyzer.dart';
-import 'package:tom_analyzer/generated/tom_analyzer.reflection.dart';
+import 'package:tom_reflector/tom_reflector.dart';
+import 'package:tom_reflector/generated/tom_reflector.reflection.dart';
 
 void main() {
   // Get reflector
@@ -288,7 +293,7 @@ void main() {
   
   // Create instance using reflection
   final analyzer = reflector.createInstance<TomAnalyzer>(
-    'package:tom_analyzer/tom_analyzer.TomAnalyzer',
+    'package:tom_reflector/tom_reflector.TomAnalyzer',
   );
   
   // Get class mirror
@@ -300,7 +305,7 @@ void main() {
       .invoke(
         analyzer,
         namedArgs: {
-          #barrelPath: 'lib/tom_analyzer.dart',
+          #barrelPath: 'lib/tom_reflector.dart',
           #workspaceRoot: '.',
         },
       );
@@ -466,8 +471,8 @@ class ReflectionModel {
 ```dart
 // tool/generate_reflection.dart
 import 'dart:io';
-import 'package:tom_analyzer/tom_analyzer.dart';
-import 'package:tom_analyzer/src/reflection/reflection_generator.dart';
+import 'package:tom_reflector/tom_reflector.dart';
+import 'package:tom_reflector/src/reflection/reflection_generator.dart';
 
 Future<void> main(List<String> args) async {
   // Load analysis result
@@ -479,7 +484,7 @@ Future<void> main(List<String> args) async {
   final code = generator.generate(analysisResult);
   
   // Write generated file
-  await File('lib/generated/tom_analyzer.reflection.dart')
+  await File('lib/generated/tom_reflector.reflection.dart')
       .writeAsString(code);
   
   print('Generated reflection data');

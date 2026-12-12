@@ -55,7 +55,7 @@ void reportPerf(String op, Duration elapsed, [Map<String, Object?> extra =
 void main() {
   group('ReflectionGenerator - Performance Tests', () {
     // Location of the large sample project - use absolute path
-    // The test runs from tom_analyzer directory, so we navigate from workspace root
+    // The test runs from the tom_reflector directory, so we navigate from workspace root
     final workspaceRoot = p.normalize(p.join(
       Directory.current.path,
       '..',

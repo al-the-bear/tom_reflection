@@ -1,10 +1,15 @@
-# Tom Analyzer Reflection User Guide
+# Tom Reflector Reflection User Guide
 
-This guide shows how to generate and consume reflection output from `tom_analyzer`.
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
+
+This guide shows how to generate and consume reflection output from `tom_reflector`.
 
 ## Analyzer vs Reflection
 
-The `tom_analyzer` package provides two related but distinct capabilities:
+The `tom_reflector` package provides two related but distinct capabilities:
 
 | Capability | Input | Follows | Output |
 |------------|-------|---------|--------|
@@ -46,30 +51,30 @@ Run reflection generation directly from the CLI:
 
 ```bash
 # Basic: uses default output path (<entry_point>.r.dart)
-dart run tom_analyzer reflect \
-  --config tom_analyzer.yaml \
-  --entry lib/my_app.dart
+reflector --entry lib/my_app.dart
 
 # Explicit output path
-dart run tom_analyzer reflect \
-  --config tom_analyzer.yaml \
-  --entry lib/my_app.dart \
-  --output lib/reflection
+reflector --entry lib/my_app.dart --output lib/reflection
 
 # Multiple entry points (generates separate files)
-dart run tom_analyzer reflect \
-  --config tom_analyzer.yaml \
-  --entry bin/cli.dart \
-  --entry bin/server.dart
+reflector --entry bin/cli.dart --entry bin/server.dart
 ```
+
+`reflector` is the shared binary (`buildkit :reflector` runs the same tool;
+from source, `dart run bin/reflector.dart` in tom_reflector).
 
 Notes:
 - If `--output` is omitted, the default output is `<entry_point>.r.dart`.
 - The output path is always normalized to end with `.r.dart`.
+- The CLI takes the entry points and the output only. Filters and the
+  dependency and coverage settings below are read by the programmatic API
+  ([Analysis-Time API](#analysis-time-api)) from the configuration file.
 
 ## Configuration file
 
-Use `tom_analyzer.yaml` in your package root.
+`ReflectionConfig.load()` reads `tom_analyzer.yaml` in your package root. The
+file keeps the name tom_reflector had before its rename; no `tom_analyzer`
+package exists.
 
 ### Basic configuration
 
@@ -466,7 +471,12 @@ include_private: false
 
 ## build_runner usage
 
-Add the reflection builder to `build.yaml`:
+> tom_reflector has builder factories (`lib/builder.dart`) but declares no
+> builders in a `build.yaml`, so build_runner cannot run them as shown here:
+> the builder key below is not defined anywhere. Use `reflector` (above)
+> instead.
+
+The intended builder configuration in `build.yaml`:
 
 ```yaml
 targets:
@@ -557,7 +567,7 @@ The `AnalysisResult` from `EntryPointAnalyzer` provides build-time access to dis
 ### Accessing analysis results programmatically
 
 ```dart
-import 'package:tom_analyzer/tom_analyzer.dart';
+import 'package:tom_reflector/tom_reflector.dart';
 
 Future<void> main() async {
   final config = ReflectionConfig.load(path: 'tom_analyzer.yaml');

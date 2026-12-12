@@ -1,6 +1,11 @@
-# Tom Analyzer CLI Usage Guide
+# Tom Reflector Analyzer CLI Usage Guide
 
-Guide to analyzing Dart code using the Tom Analyzer command-line tool.
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
+
+Guide to analyzing Dart code with `reflection_analyzer`, the analyzer command of tom_reflector.
 
 ---
 
@@ -38,22 +43,20 @@ Tom Analyzer is a standalone CLI tool that analyzes Dart barrel files and produc
 After workspace compilation, the binary is available at:
 
 ```bash
-~/.tom/bin/<platform>/analyzer
+$TOM_BINARY_PATH/<platform>/reflection_analyzer
 ```
 
 ### Running from Source
 
 ```bash
-cd tom_analyzer
+cd tom_reflector
 dart pub get
-dart run bin/tom_analyzer.dart [options]
+dart run bin/reflection_analyzer.dart [options]
 ```
 
-### Via Buildkit
-
-```bash
-buildkit :analyzer [options]
-```
+There is no `buildkit :analyzer` command; `reflection_analyzer` is the
+analysis command. Its buildkit section and configuration file keep the name
+tom_reflector had before its rename, `tom_analyzer:` and `tom_analyzer.yaml`.
 
 ---
 
@@ -288,6 +291,6 @@ Same structure as YAML but in JSON format. Useful for programmatic consumption.
   - [Build Base User Guide](../../../basics/tom_build_base/doc/build_base_user_guide.md) — Configuration loading, project discovery, and tool creation
 
 ```bash
-# Run reflector instead of analyzer
-dart run tom_analyzer:tom_reflector --help
+# Run reflector instead of the analyzer
+reflector --help
 ```

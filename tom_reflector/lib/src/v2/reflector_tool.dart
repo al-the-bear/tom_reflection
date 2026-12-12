@@ -61,7 +61,7 @@ Configuration:
       - lib/my_package.dart
 
 Related:
-  For code analysis, use tom_analyzer:
-    dart run tom_analyzer --help
+  For a JSON/YAML dump of a package's API, use reflection_analyzer:
+    reflection_analyzer --help
 ''',
 );

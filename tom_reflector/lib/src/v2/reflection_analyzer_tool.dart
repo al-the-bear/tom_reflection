@@ -4,8 +4,9 @@
 /// surface (the `tom_reflector_model` `AnalysisResult`, including doc comments)
 /// using the Dart analyzer, to wherever `--output` names.
 ///
-/// It shares the analysis engine with `tom_analyzer` but, unlike that tool,
-/// does not require a per-package `tom_analyzer:` buildkit block: it defaults
+/// It shares the analysis engine with the analyzer tool (`analyzerTool`, named
+/// `tom_analyzer` after the package's former name) but, unlike that tool, does
+/// not require a per-package `tom_analyzer:` buildkit block: it defaults
 /// the barrel to the package's conventional `lib/<name>.dart` when none is
 /// configured. The name disambiguates it from the many other "analyzer" tools
 /// in the workspace.

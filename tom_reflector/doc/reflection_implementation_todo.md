@@ -1,5 +1,12 @@
 # Tom Analyzer Reflection Implementation Plan
 
+> **Name:** tom_reflector was called `tom_analyzer`, and tom_reflector_model
+> `tom_analyzer_model`, before the rename; no `tom_analyzer` package exists.
+> Only the analyzer tool's buildkit section and configuration file keep the
+> old name: `tom_analyzer:` and `tom_analyzer.yaml`.
+> This plan is kept as written: read `tom_analyzer` as tom_reflector and
+> `bin/tom_analyzer.dart` as `bin/reflector.dart` / `bin/reflection_analyzer.dart`.
+
 This document outlines the phased implementation plan for the reflection functionality in `tom_analyzer`. Each step references sections in [reflection_implementation.md](reflection_implementation.md) and [reflection_user_guide.md](reflection_user_guide.md).
 
 **Last Updated:** 2026-02-04

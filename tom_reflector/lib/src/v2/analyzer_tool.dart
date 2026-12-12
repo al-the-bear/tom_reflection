@@ -9,7 +9,8 @@ import '../version.versioner.dart';
 // Tool-specific Options
 // =============================================================================
 
-/// Tool-specific options for tom_analyzer.
+/// Tool-specific options of the analyzer tool ([analyzerTool]); the
+/// `reflection_analyzer` command uses them too.
 const analyzerOptions = <OptionDefinition>[
   OptionDefinition.option(
     name: 'barrel',
@@ -33,7 +34,15 @@ const analyzerOptions = <OptionDefinition>[
 // Tool Definition
 // =============================================================================
 
-/// Tom Analyzer tool definition.
+/// The analyzer tool of tom_reflector: a package's analysis (the
+/// tom_reflector_model `AnalysisResult`) from the barrels of its
+/// `tom_analyzer:` buildkit section.
+///
+/// `tom_analyzer` is the package's name before it became tom_reflector; the
+/// tool and its buildkit section keep it, so existing `tom_analyzer:` sections
+/// keep working. No package of that name exists. No binary runs this
+/// definition: the analysis command is `reflection_analyzer`
+/// ([reflectionAnalyzerTool]), which reads the same section.
 final analyzerTool = ToolDefinition(
   name: 'tom_analyzer',
   description: 'Dart code analysis tool',
@@ -61,7 +70,7 @@ Configuration:
     output_format: yaml
 
 Related:
-  For reflection generation, use tom_reflector:
-    dart run tom_analyzer:tom_reflector --help
+  For reflection generation, use reflector:
+    reflector --help
 ''',
 );

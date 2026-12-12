@@ -49,7 +49,7 @@ void main() {
 
         // Should have header comment
         expect(code, contains('GENERATED CODE - DO NOT MODIFY BY HAND'));
-        expect(code, contains('tom_analyzer reflection generator'));
+        expect(code, contains('tom_reflector reflection generator'));
 
         // Should have ignore directive
         expect(code, contains('ignore_for_file'));
