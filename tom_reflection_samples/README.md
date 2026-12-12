@@ -43,7 +43,7 @@ same shape (mirroring the D4rt sample exemplar):
   example/<scenario>/…    # one sub-dir per scenario, each with its own main.dart
 ```
 
-Engine-1 samples depend on the published `tom_reflection` (`>=1.2.0`); their
+Engine-1 samples depend on the published `tom_reflection` (`>=1.2.1`); their
 `*.reflection.dart` files come from the `reflectiongenerator` binary, configured
 in each sample's `buildkit.yaml` (`tom_reflection_generator:` section), not from
 a dependency. Engine-2 samples depend on the in-workspace `tom_reflector` by

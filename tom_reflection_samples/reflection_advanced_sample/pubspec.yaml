@@ -10,7 +10,7 @@ environment:
   sdk: ^3.10.4
 
 dependencies:
-  tom_reflection: ">=1.2.0"
+  tom_reflection: ">=1.2.1"
 
 dev_dependencies:
   lints: ^5.0.0

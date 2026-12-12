@@ -6,14 +6,14 @@ Tom additions, each a test file with its committed `*.reflection.dart`.
 
 ## Summary
 
-Measured on 2026-12-11 with `tom_reflection` 1.2.0 and
-`tom_reflection_generator` 1.17.1:
+Measured on 2026-12-12 with `tom_reflection` 1.2.1 and
+`tom_reflection_generator` 1.18.0:
 
 | Metric | Value |
 | ------ | ----- |
-| Test files | 73 |
-| Tests (`dart test`) | 306, all passing |
-| Committed seeds up to date (`buildkit :reflectiongenerator --check`) | 73 of 73 |
+| Test files | 74 |
+| Tests (`dart test`) | 313, all passing |
+| Committed seeds up to date (`buildkit :reflectiongenerator --check`) | 74 of 74 |
 
 Run the suite with `testkit :test` (or `dart test`) in `tom_reflection_test`,
 and check the committed seeds with `buildkit :reflectiongenerator --check`.
