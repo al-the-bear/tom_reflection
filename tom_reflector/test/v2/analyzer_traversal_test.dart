@@ -2,7 +2,12 @@
 ///
 /// Tests tool definitions, executor construction, and command execution
 /// via the v2 ToolRunner/CommandExecutor framework.
+///
+/// Several tests run `pub get` and analyze a project: seconds on an idle
+/// machine, past the default 30 s while the suite's other files analyze in
+/// parallel (REF-EXE-5 timed out so, reflection rfxflaky1).
 @TestOn('vm')
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:io';

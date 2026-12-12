@@ -8,12 +8,13 @@ import '../support/analyzer_comparison.dart';
 void main() {
   group('TomAnalyzer', () {
     group('self analysis json', () {
-      // Resolving a whole package and carrying it through JSON is a
-      // half-minute of real work, and the default 30s deadline is met
-      // only on an idle machine — which is not where a suite runs.
+      // The analysis and the comparison each resolve every library of the
+      // package: about a minute each on an idle machine (tom_reflector, 90
+      // libraries), several times that while the suite's other files analyze
+      // in parallel, where 5 minutes was exceeded (reflection rfxflaky1).
       test(
         'should contain all analyzer elements from the package',
-        timeout: const Timeout(Duration(minutes: 5)),
+        timeout: const Timeout(Duration(minutes: 10)),
         () async {
           final rootPath = _findTomReflectorRoot();
           final barrelPath = p.join(rootPath, 'lib', 'tom_reflector.dart');

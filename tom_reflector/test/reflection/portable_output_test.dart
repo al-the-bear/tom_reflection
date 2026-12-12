@@ -20,9 +20,13 @@ void main() {
   final fixture = File(
     p.join('test', 'reflection', 'fixtures', 'sample_models.dart'),
   );
-  // Inside the package, so the generated file resolves
-  // package:tom_reflector like the package's own files.
-  final scratch = Directory(p.join('test', 'ztmp_portable_output'));
+  // Inside the package, so the generated file resolves package:tom_reflector
+  // like the package's own files; in .dart_tool/, a hidden folder the
+  // analysis of the package skips, so the tests that analyze the whole
+  // package never see it come and go (reflection rfxflaky1).
+  final scratch = Directory(
+    p.join('.dart_tool', 'tom_reflector_scan_tmp', 'portable_output'),
+  );
 
   /// Copies the fixture to [folder] (under [scratch]) and generates its
   /// reflection without a workspace root; answers the generated code.
