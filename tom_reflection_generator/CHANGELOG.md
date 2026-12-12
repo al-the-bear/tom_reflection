@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.19.2
+
+### Fixed — the same bytes on every host and with or without the summary cache (reflection reflseghost1)
+
+- A double literal (a default value, a constant argument) was written as its
+  source text (`1e-3`) when its library was analysed from source and as its
+  value (`0.001`) when it came from an analyzer summary. What the summary
+  cache holds differs between hosts and runs, so the same sources gave
+  different seeds (Flutter's `Tolerance` defaults, `1e-3` on one host and
+  `0.001` on another). A double literal is now written as its value on both
+  paths, also under a prefix operator (`-1e-3` as `-0.001`); `- -1` keeps its
+  space (it failed an assertion before).
+- The stale, would-write and failed files a run reports, and its progress
+  lines, name project files with `/` on every platform (`lib\src\...` on
+  Windows before).
+- An output's name replaced every `.dart` in its path (a project under
+  `with.dart.folder` wrote into `with.reflection.dart.folder`); only the
+  extension is replaced now.
+- The segment fixture packages have defaults in exponent form and a seed
+  linked against the segments; `test/segment_generation_test.dart` checks a
+  seed generated from source and from summaries is byte-identical and, with
+  `TOM_SEGMENT_DIGESTS=1`, prints the outputs' digests for a comparison
+  across hosts (identical on macOS, Linux and Windows).
+
 ## 1.19.1
 
 ### Fixed — seeds generated on Windows import their subfolders by the right path (reflection winrelimport1)

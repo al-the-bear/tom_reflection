@@ -450,7 +450,10 @@ on this run: where a construct is reachable both from a library's source AST and
 from the element's own serialized data, the generator reads whichever is
 available and emits the same text either way. `--rebuild-cache`, a warm cache
 and `--no-cache` produce byte-identical output, which is what makes `--check` a
-meaningful gate rather than a report on cache state.
+meaningful gate rather than a report on cache state. A double literal is written
+as its value (`0.001` for `1e-3`), the form a summary keeps. Project files are
+named with `/` on every platform, so the same sources give the same bytes on
+macOS, Linux and Windows.
 
 The cache holds hosted and SDK packages, and path dependencies keyed by the
 content of their sources (their `pubspec.yaml` and `lib/`): an edit to a path
