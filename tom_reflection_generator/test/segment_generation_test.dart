@@ -393,18 +393,34 @@ void main() {
       expect(linkedSeedOf(app), seed);
     });
 
+    // The location's folder names `.dart`: only a file's extension is
+    // replaced by the output's.
     test('another checkout location writes the same bytes', () async {
       final copy = Directory.systemTemp.createTempSync('segment_elsewhere_');
       try {
-        await setUpPackages(p.join(copy.path, 'deeper', 'path'));
+        await setUpPackages(
+          p.join(copy.path, 'deeper', 'with.dart.folder', 'path'),
+        );
         for (final package in ['seg_base', 'seg_app']) {
-          final project = p.join(copy.path, 'deeper', 'path', package);
+          final project = p.join(
+            copy.path,
+            'deeper',
+            'with.dart.folder',
+            'path',
+            package,
+          );
           expect((await generateSegment(project)).failedCount, 0);
           final original = package == 'seg_app' ? app : base;
           expect(segmentOf(project), segmentOf(original), reason: package);
           expect(manifestOf(project), manifestOf(original), reason: package);
         }
-        final elsewhere = p.join(copy.path, 'deeper', 'path', 'seg_app');
+        final elsewhere = p.join(
+          copy.path,
+          'deeper',
+          'with.dart.folder',
+          'path',
+          'seg_app',
+        );
         final linked = await generateReflection(
           projectRoot: elsewhere,
           targets: [p.join(elsewhere, 'bin', 'linked.dart')],

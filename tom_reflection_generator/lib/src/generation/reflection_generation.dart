@@ -282,7 +282,8 @@ class ReflectionGenerationResult {
   /// Check mode: number of files whose committed output differs or is missing.
   final int staleCount;
 
-  /// Check mode: the project-relative paths behind [staleCount].
+  /// Check mode: the project-relative paths behind [staleCount], with `/` as
+  /// separator on every platform.
   ///
   /// Carried rather than merely counted because the count alone does not tell
   /// anyone what to regenerate, and the whole point of the check is to name the
@@ -290,7 +291,7 @@ class ReflectionGenerationResult {
   final List<String> staleFiles;
 
   /// Dry-run only: the outputs a generation would create or update, relative
-  /// to the project root.
+  /// to the project root, with `/` as separator on every platform.
   final List<String> wouldWriteFiles;
 
   /// True when the run only displayed cache status and generated nothing.
@@ -546,7 +547,7 @@ Future<ReflectionGenerationResult> _generateReflection(
     for (final filePath in filesToProcess) {
       index++;
       if (total > 1) {
-        print('  [$index/$total] ${p.relative(filePath, from: root)}');
+        print('  [$index/$total] ${_projectRelative(filePath, root)}');
       }
       final outcome = await processReflectionFile(
         filePath,
@@ -568,22 +569,16 @@ Future<ReflectionGenerationResult> _generateReflection(
           skippedCount++;
         case ReflectionFileOutcome.failed:
           failedCount++;
-          failedFiles.add(p.relative(filePath, from: root));
+          failedFiles.add(_projectRelative(filePath, root));
         case ReflectionFileOutcome.upToDate:
           upToDateCount++;
         case ReflectionFileOutcome.stale:
           staleFiles.add(
-            p.relative(
-              filePath.replaceAll('.dart', options.outputExtension),
-              from: root,
-            ),
+            _projectRelative(_outputPathOf(filePath, options), root),
           );
         case ReflectionFileOutcome.wouldWrite:
           wouldWriteFiles.add(
-            p.relative(
-              filePath.replaceAll('.dart', options.outputExtension),
-              from: root,
-            ),
+            _projectRelative(_outputPathOf(filePath, options), root),
           );
       }
     }
@@ -591,7 +586,7 @@ Future<ReflectionGenerationResult> _generateReflection(
     // Segments a check found stale: the run fails, naming them.
     staleFiles.addAll(
       linkSession?.staleSegmentFiles.map(
-            (path) => p.relative(path, from: root),
+            (path) => _projectRelative(path, root),
           ) ??
           const [],
     );
@@ -622,11 +617,11 @@ Future<ReflectionGenerationResult> _generateReflection(
           upToDateCount++;
         case ReflectionFileOutcome.stale:
           staleFiles.addAll(
-            segment.paths.map((path) => p.relative(path, from: root)),
+            segment.paths.map((path) => _projectRelative(path, root)),
           );
         case ReflectionFileOutcome.wouldWrite:
           wouldWriteFiles.addAll(
-            segment.paths.map((path) => p.relative(path, from: root)),
+            segment.paths.map((path) => _projectRelative(path, root)),
           );
       }
     }
@@ -884,9 +879,7 @@ Future<ReflectionFileOutcome> processReflectionFile(
     // resolves every library of the analysis context (about a second for a
     // tom_core sample, every run).
     final usesReflection =
-        visibleLibraries.any(
-          (lib) => lib.identifier.contains(packageName),
-        ) ||
+        visibleLibraries.any((lib) => lib.identifier.contains(packageName)) ||
         await timedPhase(
           TimingPhase.reflectionUseCheck,
           () => _usesReflection(library, resolver, packageName),
@@ -936,17 +929,18 @@ Future<ReflectionFileOutcome> processReflectionFile(
     final generatedSource =
         linkedSource ??
         await builder().buildMirrorLibrary(
-      resolver,
-      inputId,
-      outputId,
-      library,
-      visibleLibraries.cast(),
-      true, // formatted
-      [], // no suppressed warnings
-    );
+          resolver,
+          inputId,
+          outputId,
+          library,
+          visibleLibraries.cast(),
+          true, // formatted
+          [], // no suppressed warnings
+        );
 
     // Write the output file, or in check mode compare against it.
-    final outputPath = filePath.replaceAll('.dart', outputExtension);
+    // Only the extension: a `.dart` elsewhere in the path stays.
+    final outputPath = '${p.withoutExtension(filePath)}$outputExtension';
     return timedPhaseSync<ReflectionFileOutcome>(
       TimingPhase.outputWrite,
       () => applyGeneratedOutput(
@@ -1486,7 +1480,9 @@ Map<String, List<String>> undeclaredSegmentImports(
   String segmentLibrary,
 ) {
   final pubspec = File(p.join(projectRoot, 'pubspec.yaml'));
-  final yaml = pubspec.existsSync() ? loadYaml(pubspec.readAsStringSync()) : null;
+  final yaml = pubspec.existsSync()
+      ? loadYaml(pubspec.readAsStringSync())
+      : null;
   final declared = <String>{
     if (yaml is Map && yaml['name'] is String) yaml['name'] as String,
     if (yaml is Map && yaml['dependencies'] is Map)
@@ -1542,8 +1538,7 @@ List<String> segmentSourceFiles(String projectRoot) {
 /// path order.
 String segmentSourcesHash(String projectRoot, List<String> files) {
   final relativeFiles = {
-    for (final file in files)
-      p.posix.joinAll(p.split(p.relative(file, from: projectRoot))): file,
+    for (final file in files) _projectRelative(file, projectRoot): file,
   };
   final bytes = <int>[];
   for (final relative in relativeFiles.keys.toList()..sort()) {
@@ -1809,3 +1804,15 @@ Future<List<LibraryElement>> _getTransitiveLibraries(
 
   return libs;
 }
+
+/// [path] relative to [root], with `/` as separator on every platform: the
+/// form reports and the generated files name a project file in, the same on
+/// every host.
+String _projectRelative(String path, String root) =>
+    p.posix.joinAll(p.split(p.relative(path, from: root)));
+
+/// The output written for the input [inputPath]: its `.dart` extension
+/// replaced by the output extension (only the extension: a `.dart` elsewhere
+/// in the path, `my.dart_tool/...`, stays).
+String _outputPathOf(String inputPath, ReflectionGenerationOptions options) =>
+    '${p.withoutExtension(inputPath)}${options.outputExtension}';
