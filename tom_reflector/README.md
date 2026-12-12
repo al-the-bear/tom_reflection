@@ -203,6 +203,11 @@ point under `test/`, `bin/` or `example/`) by its path relative to the
 generated file. The same sources give the same bytes in any checkout on any
 host; move the output (`--output`) and regenerate rather than moving the file.
 
+The generated file reflects only what it can name: declarations of the
+SDK-private `dart:_*` libraries and private declarations (`_X`, the package's
+own included, since the generated file is a library of its own) are left out,
+whatever the filters and `include_private` say.
+
 ## Architecture
 
 ```text

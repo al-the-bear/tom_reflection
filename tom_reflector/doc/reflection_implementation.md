@@ -2427,7 +2427,7 @@ const _libraries = <r.LibraryData>[
 // Unified invoker list - both instance and static methods use dynamic dispatch
 // Static methods CAN be called via dynamic: (Type as dynamic).staticMethod()
 // This allows sharing the invoker infrastructure.
-const _invokers = <Function>[
+final _invokers = <Function>[
   // Index 0: name getter (shared across all types with 'name' property)
   (dynamic i) => i.name,
   // Index 1: name setter
@@ -2608,7 +2608,7 @@ This allows **unified invoker infrastructure** for both instance and static meth
 
 ```dart
 // Same invoker pattern for static methods
-const _invokers = [
+final _invokers = [
   // Instance method invoker
   (dynamic instance, List args, Map<Symbol, dynamic> named) =>
       Function.apply(instance.greet, args, named),

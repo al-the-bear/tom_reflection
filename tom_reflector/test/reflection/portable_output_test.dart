@@ -67,16 +67,20 @@ void main() {
     }
   });
 
-  test('the relative import resolves where the file is written', () async {
+  // Without filters the reachability walk reaches SDK-private libraries
+  // (dart:_internal) and private types (_ListIterable); the generated file
+  // names neither (reflection rfxcompile1), and its relative import resolves.
+  test('the generated file analyzes without an error or a warning where it '
+      'is written', () async {
     final code = await generateIn(p.join('deeper', 'c'));
     final output = File(
       p.join(scratch.path, 'deeper', 'c', 'sample_models.r.dart'),
     )..writeAsStringSync(code);
     final analyze = await Process.run('dart', ['analyze', output.path]);
-    expect(
-      '${analyze.stdout}',
-      allOf(isNot(contains('uri_does_not_exist')), isNot(contains('file:'))),
-      reason: '${analyze.stdout}${analyze.stderr}',
-    );
+    final findings = LineSplitter.split('${analyze.stdout}')
+        .where((line) => RegExp(r'^\s*(error|warning) - ').hasMatch(line))
+        .toList();
+    expect(findings, isEmpty, reason: findings.join('\n'));
+    expect(code, isNot(contains("import 'dart:_")));
   }, timeout: const Timeout(Duration(minutes: 3)));
 }

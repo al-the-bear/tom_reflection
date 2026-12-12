@@ -111,7 +111,8 @@ class ReflectionGenerator {
   ///
   /// This is useful for multi-entry-point generation where results
   /// from multiple analyses are merged before code generation.
-  Future<String> generateFromResult(ReflectionAnalysisResult result) async {
+  Future<String> generateFromResult(ReflectionAnalysisResult analysis) async {
+    final result = _nameable(analysis);
     _analysisResult = result;
 
     // Reset counters
@@ -241,6 +242,50 @@ class ReflectionGenerator {
     buffer.writeln();
   }
 
+  /// [analysis] without what the generated library cannot name: declarations
+  /// of a library it cannot import (`dart:_internal` and the other
+  /// SDK-private `dart:_*` libraries) and private declarations (`_X`, of any
+  /// library: the generated file is a library of its own, so not even the
+  /// package's own private types can be named there, whatever
+  /// `include_private` says). The reachability walk reaches them through the
+  /// SDK's public types (`List` to `_ListIterable` in dart:_internal);
+  /// emitting them made the generated code fail to compile.
+  ReflectionAnalysisResult _nameable(ReflectionAnalysisResult analysis) {
+    bool nameable(Element element) {
+      final name = element.name;
+      if (name == null || name.startsWith('_')) return false;
+      final library = element.library;
+      return library == null || _isImportableLibrary(library);
+    }
+
+    List<T> keep<T extends Element>(List<T> elements) =>
+        elements.where(nameable).toList();
+
+    return ReflectionAnalysisResult(
+      classes: keep(analysis.classes),
+      enums: keep(analysis.enums),
+      mixins: keep(analysis.mixins),
+      extensionTypes: keep(analysis.extensionTypes),
+      extensions: keep(analysis.extensions),
+      typeAliases: keep(analysis.typeAliases),
+      globalFunctions: keep(analysis.globalFunctions),
+      globalVariables: keep(analysis.globalVariables),
+      packageLibraries: analysis.packageLibraries,
+      libraryTypes: {
+        for (final entry in analysis.libraryTypes.entries)
+          entry.key: keep(entry.value),
+      },
+      sourceInfo: analysis.sourceInfo,
+    );
+  }
+
+  /// Whether the generated file can import [library]: not an SDK-private
+  /// `dart:_*` library.
+  static bool _isImportableLibrary(LibraryElement library) {
+    final uri = library.firstFragment.source.uri;
+    return !(uri.scheme == 'dart' && uri.path.startsWith('_'));
+  }
+
   /// The URI the generated file imports the library at [uri] by.
   ///
   /// A library outside a package's `lib/` (an entry point under `test/`,
@@ -325,7 +370,8 @@ class ReflectionGenerator {
     buffer.writeln('// Invokers Array');
     buffer.writeln('// ═══════════════════════════════════════════════════════════════════');
     buffer.writeln();
-    buffer.writeln('const _invokers = <Function>[');
+    // `final`, not `const`: a function literal is never a constant.
+    buffer.writeln('final _invokers = <Function>[');
 
     // Generate invokers for each class
     for (final cls in result.classes) {
@@ -994,7 +1040,7 @@ class ReflectionGenerator {
     final valueNames = enm.fields
         .where((f) => f.isEnumConstant)
         .map((f) => "'${f.name}'")
-        .toList();
+        .join(', ');
 
     buffer.writeln('    // Index $typeIndex: $name');
     buffer.writeln('    r.EnumMirrorData<$qualifiedName>(');
