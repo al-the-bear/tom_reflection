@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.19.1
+
+### Fixed — seeds generated on Windows import their subfolders by the right path (reflection winrelimport1)
+
+- A `FileId`'s path came from the platform's `relative`, so on Windows it
+  held `\`. The import of a file in a subfolder of the generated file's
+  folder was then computed against one unsplit segment and came out relative
+  to the package root: `example/run_all_samples.reflection.dart` imported
+  `example/samples/...` (resolving to `example/example/...`) and did not
+  compile. `FileId.forFile` stores the path with `/` on every platform and
+  `FileId.importPathFrom` gives the import relative to the generated file; the
+  standalone resolver tests a file against the project root with `isWithin`
+  (a drive letter in either case). Seeds generated on Windows and POSIX are
+  now byte-identical.
+
 ## 1.19.0
 
 ### Added — record and function types as reflected type arguments (reflection tcextensionb52)

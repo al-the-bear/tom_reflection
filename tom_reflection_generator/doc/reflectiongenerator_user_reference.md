@@ -370,6 +370,12 @@ Future<void> main() async {
 }
 ```
 
+A `FileId`'s path is relative to the package root and uses `/` on every
+platform. To make one from a file path, use
+`FileId.forFile('my_package', filePath, packageRoot: '/path/to/project')`: a
+Windows path with `\` would otherwise make the generated imports relative to
+the package root instead of to the generated file.
+
 ### 9.2 Running the CLI from Code
 
 A tool that drives the generator the way the command line does calls
