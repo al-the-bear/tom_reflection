@@ -121,9 +121,9 @@ For the build-time *structural* engine and its own checks, see
 
 - **Version:** 1.0.1 (`publish_to: none`).
 - **SDK:** Dart `^3.10.4`.
-- **Fixtures:** 74 `*_test.dart` suites, each with a committed expected
-  `*_test.reflection.dart` (313 tests, all passing; every seed up to date with
-  `tom_reflection_generator` 1.18.0).
+- **Fixtures:** 75 `*_test.dart` suites, each with a committed expected
+  `*_test.reflection.dart` (325 tests, all passing; every seed up to date with
+  `tom_reflection_generator` 1.19.0).
 - **Role:** the reference oracle for engine-1 generator correctness.
 
 ## License
