@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Fixed — no machine path in generated code (reflection sce57)
+
+- `ReflectionGenerator` imported a library outside `lib/` (an entry point
+  under `test/`, `bin/` or `example/`) by its absolute `file:///` URI, so the
+  generated code carried the generating machine's folders and differed from
+  host to host (234473 characters on mbp, 234453 on bomber for the same
+  fixture). Such a library is now imported by its path relative to the
+  generated file (`ReflectionConfig.getOutputPath()`), with `/` on every
+  platform; no workspace root is needed. `test/reflection/portable_output_test.dart`
+  requires no absolute path in the output, the same bytes from two checkout
+  locations, and the relative import to resolve.
+
 ### Added — the reflection repository's SCC45 resolution guard
 
 - `test/scc45_resolution_guard_test.dart` walks every package under

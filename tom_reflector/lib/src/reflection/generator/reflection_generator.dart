@@ -235,10 +235,36 @@ class ReflectionGenerator {
     for (final uri in packageUris.toList()..sort()) {
       final prefix = 'p${_prefixCounter++}';
       _libraryPrefixes[uri] = prefix;
-      buffer.writeln("import '$uri' as $prefix;");
+      buffer.writeln("import '${_importUriOf(uri)}' as $prefix;");
     }
 
     buffer.writeln();
+  }
+
+  /// The URI the generated file imports the library at [uri] by.
+  ///
+  /// A library outside a package's `lib/` (an entry point under `test/`,
+  /// `bin/` or `example/`) has a `file:` URI: its absolute path would put the
+  /// generating machine's folders into the generated code, which then differs
+  /// from host to host and does not compile on another. It is imported by its
+  /// path relative to the generated file (`config.getOutputPath()`, where
+  /// every caller writes it), with `/` on every platform; `dart:` and
+  /// `package:` URIs stay as they are.
+  String _importUriOf(String uri) {
+    final parsed = Uri.parse(uri);
+    if (parsed.scheme != 'file') return uri;
+    final library = parsed.toFilePath();
+    final outputFolder = p.dirname(p.absolute(config.getOutputPath()));
+    try {
+      return p.posix.joinAll(p.split(p.relative(library, from: outputFolder)));
+    } on p.PathException catch (e) {
+      // On Windows, a library on another drive than the output has no
+      // relative path; an absolute one is what this method exists to avoid.
+      throw StateError(
+        'Cannot import $library from the generated file in $outputFolder '
+        'by a relative path: $e',
+      );
+    }
   }
 
   void _writePackageStructure(StringBuffer buffer, ReflectionAnalysisResult result) {

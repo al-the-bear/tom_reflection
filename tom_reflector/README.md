@@ -35,7 +35,7 @@ with bounds, annotations with arguments, source locations), round-trips through
 JSON/YAML, and uses cycle-safe ID references when serialized. That stability is
 the point: downstream generators are insulated from analyzer churn.
 
-```
+```text
    your sources           tom_reflector (analyzer)            outputs
 lib/models.dart  ─────►  reachability / barrel analysis  ─►  models.r.dart
 lib/app.dart             + element walking                   + AnalysisResult graph
@@ -197,9 +197,15 @@ In either mode the `ReflectionGenerator` emits a `*.r.dart` file holding the
 reflection data alongside the source. Treat `*.r.dart` as a **build output** —
 never hand-edit it; fix the generator/config and regenerate.
 
+The generated file names no path of the machine that wrote it: a library
+under `lib/` is imported by its `package:` URI, and one outside it (an entry
+point under `test/`, `bin/` or `example/`) by its path relative to the
+generated file. The same sources give the same bytes in any checkout on any
+host; move the output (`--output`) and regenerate rather than moving the file.
+
 ## Architecture
 
-```
+```text
 package:tom_reflector/tom_reflector.dart   (public API; re-exports tom_reflector_model)
 ├── src/analyzer/         drive the analyzer & build the model
 │   ├── AnalyzerRunner            barrel analysis → AnalysisResult
@@ -233,7 +239,7 @@ The pure data model itself (`AnalysisResult`, `ClassInfo`, …) lives in
 
 ## Ecosystem
 
-```
+```text
 tom_reflector_model   pure serializable model (AnalysisResult, ClassInfo, …)
       ▲ re-exports
 tom_reflector         THIS PACKAGE — analyzer engine + `reflector` CLI → *.r.dart
