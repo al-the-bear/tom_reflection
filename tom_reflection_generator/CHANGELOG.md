@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.19.0
+
+### Added — record and function types as reflected type arguments (reflection tcextensionb52)
+
+- A record or function type in a type argument made the whole type
+  unsupported: SEVERE `[type.reflected_type_args.unsupported_nested]` and no
+  `reflectedTypeArguments` (and a field typed `Box<(double, int)>` got
+  `Box<dynamic>` as its reflected type). A closed one, naming no type
+  parameter, is now written into the generated library
+  (`const m.TypeValue<(double, int)>().type`, a typedef for a generic function
+  type) and reflected, at any depth: positional and named record fields,
+  `(int,)`, optional and `required` named function parameters, a `?` inside
+  it. Its top-level `?` is dropped, as for a class type (`Box<int?>` reflects
+  `int`). One that names a type parameter (`(double, T)`, `T Function()`)
+  stays unsupported and SEVERE, now saying so.
+- Also fixed while there: a function type's `required` named parameters lost
+  `required` (another type), a nullable function type inside another type lost
+  its `?`, and a function type naming a free type variable counted as closed.
+- Tests: `test/record_function_type_arguments_test.dart` (RGRECFN-1/2);
+  tom_reflection_test's `record_function_type_arguments_test.dart` checks what
+  the runtime answers. tom_reflection needs no change: a `Type` is enough.
+
 ## 1.18.1
 
 ### Fixed — a mixin application's `thisType` (reflection tcextensionb51)

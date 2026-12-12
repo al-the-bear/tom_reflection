@@ -133,6 +133,8 @@ class _ReflectionWorld {
             typedefs,
             suppressedWarnings,
             useNameOfGenericFunctionType: false,
+            // The typedef names the type; a `?` goes where the name is used.
+            includeNullabilitySuffix: false,
           );
           typedefsCode +=
               '\ntypedef ${_typedefName(typedefs[dartType]!)} = $body;';

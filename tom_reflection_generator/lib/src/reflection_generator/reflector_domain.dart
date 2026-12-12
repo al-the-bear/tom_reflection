@@ -901,6 +901,19 @@ class _ReflectorDomain {
   }
 
   Future<bool> _hasSupportedReflectedTypeArguments(DartType dartType) async {
+    if (dartType is FunctionType || dartType is RecordType) {
+      // A closed record or function type is written out in the generated
+      // library (`const m.TypeValue<(double, int)>().type`); one that names a
+      // type parameter cannot be, as a bare type parameter cannot.
+      if (_hasNoFreeTypeVariables(dartType)) return true;
+      await _severe(
+        'type.reflected_type_args.unsupported_nested',
+        '`reflectedTypeArguments` where an actual type argument '
+        '(possibly nested) is $dartType (type: ${dartType.runtimeType}), '
+        'which names a type parameter',
+      );
+      return false;
+    }
     if (dartType is ParameterizedType) {
       for (DartType typeArgument in dartType.typeArguments) {
         if (!await _hasSupportedReflectedTypeArguments(typeArgument)) {
@@ -974,7 +987,9 @@ class _ReflectorDomain {
           for (var actualTypeArgument in typeArguments) {
             if (actualTypeArgument is InterfaceType ||
                 actualTypeArgument is VoidType ||
-                actualTypeArgument is DynamicType) {
+                actualTypeArgument is DynamicType ||
+                actualTypeArgument is FunctionType ||
+                actualTypeArgument is RecordType) {
               await _fine(
                 'type.reflected_type_args.adding',
                 'Adding reflected type argument '
@@ -1802,6 +1817,11 @@ class _ReflectorDomain {
       }
       return index;
     }
+    if (dartType is RecordType) {
+      var erasableDartType = ErasableDartType(dartType, erased: false);
+      reflectedTypes.add(erasableDartType);
+      return reflectedTypes.indexOf(erasableDartType)! + reflectedTypesOffset;
+    }
     // We only handle the kinds of types already covered above. In particular,
     // we cannot produce code to return a value for `void`.
     return constants.noCapabilityIndex;
@@ -1865,6 +1885,12 @@ class _ReflectorDomain {
       }
       return index;
     }
+    if (dartType is RecordType) {
+      // A record type has no erased form: it is reflected as written.
+      var erasableDartType = ErasableDartType(dartType, erased: false);
+      reflectedTypes.add(erasableDartType);
+      return reflectedTypes.indexOf(erasableDartType)! + reflectedTypesOffset;
+    }
     // We only handle the kinds of types already covered above.
     return constants.noCapabilityIndex;
   }
@@ -1887,10 +1913,28 @@ class _ReflectorDomain {
         (type) => _hasNoFreeTypeVariables(type, typeVariablesInScope),
       );
     }
+    if (type is FunctionType) {
+      // A generic function type's own type parameters are bound inside it.
+      var inScope = {
+        ...?typeVariablesInScope,
+        for (var parameter in type.typeParameters) parameter.nameOrUnknown,
+      };
+      return _hasNoFreeTypeVariables(type.returnType, inScope) &&
+          type.formalParameters.every(
+            (parameter) => _hasNoFreeTypeVariables(parameter.type, inScope),
+          );
+    }
+    if (type is RecordType) {
+      return type.positionalFields.every(
+            (field) => _hasNoFreeTypeVariables(field.type, typeVariablesInScope),
+          ) &&
+          type.namedFields.every(
+            (field) => _hasNoFreeTypeVariables(field.type, typeVariablesInScope),
+          );
+    }
     // Possible kinds of types at this point (apart from several types
-    // indicating an error that we do not expect here): `BottomTypeImpl`,
-    // `DynamicTypeImpl`, `FunctionTypeImpl`, `VoidTypeImpl`. None of these
-    // have type variables.
+    // indicating an error that we do not expect here): `NeverType`,
+    // `DynamicType`, `VoidType`. None of these have type variables.
     return true;
   }
 
@@ -2007,7 +2051,12 @@ class _ReflectorDomain {
             int dartTypeNumber = typedefs.containsKey(dartType)
                 ? typedefs[dartType]!
                 : typedefNumber++;
-            return _typedefName(dartTypeNumber);
+            String suffix =
+                includeNullabilitySuffix &&
+                    dartType.nullabilitySuffix == NullabilitySuffix.question
+                ? '?'
+                : '';
+            return '${_typedefName(dartTypeNumber)}$suffix';
           } else {
             // Requested: the spelled-out generic function type; continue.
             typeVariablesInScope.addAll(
@@ -2068,6 +2117,12 @@ class _ReflectorDomain {
         }
         if (dartType.namedParameterTypes.isNotEmpty) {
           Map<String, DartType> parameterMap = dartType.namedParameterTypes;
+          // `required` is part of the function type: without it the type
+          // written is another one.
+          Set<String> requiredNames = {
+            for (var parameter in dartType.formalParameters)
+              if (parameter.isRequiredNamed) parameter.name ?? '',
+          };
           var namedParameterTypeList = <String>[];
           for (String name in parameterMap.keys) {
             DartType parameterType = parameterMap[name]!;
@@ -2079,15 +2134,57 @@ class _ReflectorDomain {
               suppressedWarnings,
               useNameOfGenericFunctionType: useNameOfGenericFunctionType,
             );
-            namedParameterTypeList.add('$typeCode $name');
+            String required = requiredNames.contains(name) ? 'required ' : '';
+            namedParameterTypeList.add('$required$typeCode $name');
           }
           var connector = argumentTypes.isEmpty ? '' : ', ';
           argumentTypes =
               '$argumentTypes$connector'
               '{${namedParameterTypeList.join(', ')}}';
         }
-        return '$returnType Function$typeArguments($argumentTypes)';
+        String suffix =
+            includeNullabilitySuffix &&
+                dartType.nullabilitySuffix == NullabilitySuffix.question
+            ? '?'
+            : '';
+        return '$returnType Function$typeArguments($argumentTypes)$suffix';
       }
+    } else if (dartType is RecordType) {
+      // `(int,)` keeps its comma: `(int)` is no record type.
+      var fields = <String>[
+        for (var field in dartType.positionalFields)
+          await _typeCodeOfTypeArgument(
+            field.type,
+            importCollector,
+            typeVariablesInScope,
+            typedefs,
+            suppressedWarnings,
+            useNameOfGenericFunctionType: useNameOfGenericFunctionType,
+          ),
+      ];
+      if (dartType.namedFields.isNotEmpty) {
+        var named = <String>[
+          for (var field in dartType.namedFields)
+            '${await _typeCodeOfTypeArgument(
+              field.type,
+              importCollector,
+              typeVariablesInScope,
+              typedefs,
+              suppressedWarnings,
+              useNameOfGenericFunctionType: useNameOfGenericFunctionType,
+            )} ${field.name}',
+        ];
+        fields.add('{${named.join(', ')}}');
+      }
+      String body = fields.length == 1 && dartType.namedFields.isEmpty
+          ? '${fields.single},'
+          : fields.join(', ');
+      String suffix =
+          includeNullabilitySuffix &&
+              dartType.nullabilitySuffix == NullabilitySuffix.question
+          ? '?'
+          : '';
+      return '($body)$suffix';
     } else if (dartType is TypeParameterType &&
         typeVariablesInScope.contains(dartType.getDisplayString())) {
       return dartType.getDisplayString();
@@ -2167,6 +2264,18 @@ class _ReflectorDomain {
       }
     } else if (dartType is VoidType) {
       return 'const m.TypeValue<void>().type';
+    } else if (dartType is RecordType) {
+      // A record type has no literal; as for a function type, a `TypeValue`
+      // gives its `Type`. Its top-level `?` is dropped, as for a class type.
+      String typeArgumentCode = await _typeCodeOfTypeArgument(
+        dartType,
+        importCollector,
+        typeVariablesInScope,
+        typedefs,
+        suppressedWarnings,
+        includeNullabilitySuffix: false,
+      );
+      return 'const m.TypeValue<$typeArgumentCode>().type';
     } else if (dartType is FunctionType) {
       // A function type is inherently not private, so we ignore privacy.
       // Note that some function types are _claimed_ to be private in analyzer
