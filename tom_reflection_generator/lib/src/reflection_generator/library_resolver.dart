@@ -11,6 +11,7 @@ library;
 
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:path/path.dart' as p;
 
 /// Represents a file identifier with package name and path.
 ///
@@ -20,11 +21,36 @@ class FileId {
   /// The package name containing this file.
   final String package;
 
-  /// The path within the package (e.g., 'lib/src/foo.dart').
+  /// The path within the package (e.g., 'lib/src/foo.dart'), always with `/`
+  /// as separator, on every platform.
   final String path;
 
-  /// Creates a file identifier.
+  /// Creates a file identifier; [path] uses `/` as separator.
   const FileId(this.package, this.path);
+
+  /// The identifier of the file at [filePath], a platform path below
+  /// [packageRoot] (the package's folder). [context] is the platform's path
+  /// style (default: this platform's).
+  ///
+  /// Why: [path] takes part in `/`-based arithmetic (`lib/` prefixes, the
+  /// relative imports of a generated file). A Windows path (`example\x.dart`)
+  /// stored as it is reads as one segment there, and a seed's imports come
+  /// out relative to the package root instead of to the seed.
+  factory FileId.forFile(
+    String package,
+    String filePath, {
+    required String packageRoot,
+    p.Context? context,
+  }) {
+    final style = context ?? p.context;
+    final relative = style.relative(filePath, from: packageRoot);
+    return FileId(package, p.posix.joinAll(style.split(relative)));
+  }
+
+  /// The path that imports this file from a library at [from] of the same
+  /// package: relative to [from]'s folder, with `/` as separator.
+  String importPathFrom(FileId from) =>
+      p.posix.relative(path, from: p.posix.dirname(from.path));
 
   /// Creates a new FileId with a different extension.
   FileId changeExtension(String newExtension) {

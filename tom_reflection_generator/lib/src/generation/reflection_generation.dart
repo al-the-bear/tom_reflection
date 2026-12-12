@@ -907,9 +907,12 @@ Future<ReflectionFileOutcome> processReflectionFile(
     }
 
     // Generate the reflection code.
-    final relativePath = p.relative(filePath, from: projectRoot);
     final projectPackageName = _getPackageName(projectRoot);
-    final inputId = FileId(projectPackageName, relativePath);
+    final inputId = FileId.forFile(
+      projectPackageName,
+      filePath,
+      packageRoot: projectRoot,
+    );
     final outputId = inputId.changeExtension(outputExtension);
 
     // Build the mirror library with the specified reflection package name.
@@ -927,8 +930,7 @@ Future<ReflectionFileOutcome> processReflectionFile(
         outputId,
         library,
         visibleLibraries.cast<LibraryElementImpl>(),
-        seedName:
-            '$projectPackageName:${p.posix.joinAll(p.split(relativePath))}',
+        seedName: '$projectPackageName:${inputId.path}',
       );
     }
     final generatedSource =

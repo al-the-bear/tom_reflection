@@ -214,9 +214,13 @@ class StandaloneLibraryResolver implements LibraryResolver {
 
     if (parsedUri.scheme == 'file') {
       final filePath = parsedUri.toFilePath();
-      if (filePath.startsWith(_projectRoot)) {
-        final relativePath = p.relative(filePath, from: _projectRoot);
-        return FileId(_packageName, relativePath);
+      // `isWithin` compares a Windows drive letter in any case.
+      if (p.isWithin(_projectRoot, filePath)) {
+        return FileId.forFile(
+          _packageName,
+          filePath,
+          packageRoot: _projectRoot,
+        );
       }
     }
 

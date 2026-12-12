@@ -107,9 +107,7 @@ Future<String?> _assetIdToUri(
       return null;
     }
     // Same package: use relative path
-    return Uri(
-      path: path.url.relative(assetId.path, from: path.url.dirname(from.path)),
-    ).toString();
+    return Uri(path: assetId.importPathFrom(from)).toString();
   }
 
   // lib/ directory: convert to package: URI
