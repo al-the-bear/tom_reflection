@@ -81,7 +81,8 @@ Future<String> run(String app, String entry) async {
     'bin/$entry',
   ], workingDirectory: app);
   expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-  return '${result.stdout}';
+  // Lines end in `\r\n` on Windows; the tests expect `\n` on every host.
+  return '${result.stdout}'.replaceAll('\r\n', '\n');
 }
 
 /// The simple names of the class mirrors a generated file holds.

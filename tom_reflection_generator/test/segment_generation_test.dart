@@ -213,7 +213,8 @@ void main() {
         entry,
       ], workingDirectory: app);
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
-      return '${result.stdout}';
+      // Lines end in `\r\n` on Windows; the tests expect `\n` on every host.
+      return '${result.stdout}'.replaceAll('\r\n', '\n');
     }
 
     final segments = await run('bin/main.dart');
