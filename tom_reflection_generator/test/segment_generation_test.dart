@@ -66,6 +66,9 @@ String segmentOf(String project) =>
 String manifestOf(String project) =>
     File(segmentManifestPath(project, p.basename(project))).readAsStringSync();
 
+String linkedSeedOf(String app) =>
+    File(p.join(app, 'bin', 'linked.reflection.dart')).readAsStringSync();
+
 void main() {
   late Directory tempDir;
   late String base;
@@ -89,6 +92,14 @@ void main() {
       options: const ReflectionGenerationOptions(link: false),
     );
     expect(whole.failedCount, 0);
+    // A seed linked against both segments: its own data holds only what no
+    // segment does.
+    final linked = await generateReflection(
+      projectRoot: app,
+      targets: [p.join(app, 'bin', 'linked.dart')],
+      options: const ReflectionGenerationOptions(),
+    );
+    expect(linked.failedCount, 0);
   });
 
   tearDownAll(() {
@@ -221,8 +232,64 @@ void main() {
         contains('child.parent.type=Base'),
         contains('child.tags.reflectedType=List<String>'),
         contains('child.self.reflectedReturnType=Base'),
+        // Defaults in exponent form, literal and through a constant of
+        // another package.
+        contains('child.scaled.defaults=0.001,25000000000.0,0.001,-0.001,1'),
+        contains('tolerance.defaults=0.001,0.001,0.001'),
+        contains('tolerance.values=0.001,0.001,0.001'),
       ]),
     );
+    expect(await run('bin/linked.dart'), segments);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('the linked seed refers to the segments instead of holding their '
+      'classes', () {
+    final seed = linkedSeedOf(app);
+    expect(
+      seed,
+      contains('package:seg_app/src/seg_app.reflection_segment.dart'),
+    );
+    expect(
+      seed,
+      contains('package:seg_base/src/seg_base.reflection_segment.dart'),
+    );
+  });
+
+  test('a double literal is written as its value, not its source text', () {
+    // An initializer read from an analyzer summary has only the value; with
+    // the source text (`1e-3`, `1E-3`, `2.5e10`) a library analysed from
+    // source and one read from a summary wrote different bytes.
+    for (final generated in [segmentOf(base), segmentOf(app)]) {
+      expect(generated, isNot(contains('1e-3')));
+      expect(generated, isNot(contains('1E-3')));
+      expect(generated, isNot(contains('2.5e10')));
+    }
+    expect(segmentOf(base), contains('0.001'));
+    expect(segmentOf(app), contains('25000000000.0'));
+    expect(segmentOf(app), contains('-0.001'));
+    // Two prefix operators stay apart: `--1` would be a decrement.
+    expect(segmentOf(app), contains('- -1'));
+  });
+
+  test('a seed is the same whether its dependencies come from summaries or '
+      'from source', () async {
+    // seg_app's whole-program seed holds seg_base's Tolerance, whose library
+    // is read from the summary cache by default and from source without it:
+    // what the cache holds differs between hosts and runs.
+    final seed = File(p.join(app, 'bin', 'whole.reflection.dart'));
+    final cached = seed.readAsStringSync();
+    final fromSource = await generateReflection(
+      projectRoot: app,
+      targets: [p.join(app, 'bin', 'whole.dart')],
+      options: const ReflectionGenerationOptions(
+        link: false,
+        noCache: true,
+        force: true,
+      ),
+    );
+    expect(fromSource.failedCount, 0);
+    expect(seed.readAsStringSync(), cached);
+    expect(cached, contains('0.001'));
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   group('the manifest', () {
@@ -316,6 +383,14 @@ void main() {
       expect((await generateSegment(app)).failedCount, 0);
       expect(segmentOf(app), segment);
       expect(manifestOf(app), manifest);
+      final seed = linkedSeedOf(app);
+      final again = await generateReflection(
+        projectRoot: app,
+        targets: [p.join(app, 'bin', 'linked.dart')],
+        options: const ReflectionGenerationOptions(force: true),
+      );
+      expect(again.failedCount, 0);
+      expect(linkedSeedOf(app), seed);
     });
 
     test('another checkout location writes the same bytes', () async {
@@ -329,10 +404,37 @@ void main() {
           expect(segmentOf(project), segmentOf(original), reason: package);
           expect(manifestOf(project), manifestOf(original), reason: package);
         }
+        final elsewhere = p.join(copy.path, 'deeper', 'path', 'seg_app');
+        final linked = await generateReflection(
+          projectRoot: elsewhere,
+          targets: [p.join(elsewhere, 'bin', 'linked.dart')],
+          options: const ReflectionGenerationOptions(),
+        );
+        expect(linked.failedCount, 0);
+        expect(linkedSeedOf(elsewhere), linkedSeedOf(app));
       } finally {
         copy.deleteSync(recursive: true);
       }
     }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+
+  // Run with TOM_SEGMENT_DIGESTS=1 on two hosts and compare the lines: the
+  // outputs must be byte-identical across hosts (reflection reflseghost1).
+  test('prints the outputs\' digests for a comparison across hosts', () {
+    final files = {
+      'seg_base segment': segmentLibraryPath(base, 'seg_base'),
+      'seg_base manifest': segmentManifestPath(base, 'seg_base'),
+      'seg_app segment': segmentLibraryPath(app, 'seg_app'),
+      'seg_app manifest': segmentManifestPath(app, 'seg_app'),
+      'seg_app linked seed': p.join(app, 'bin', 'linked.reflection.dart'),
+    };
+    for (final entry in files.entries) {
+      final digest = sha256.convert(File(entry.value).readAsBytesSync());
+      if (Platform.environment['TOM_SEGMENT_DIGESTS'] == '1') {
+        print('DIGEST ${entry.key}: $digest');
+      }
+      expect(digest.toString(), hasLength(64));
+    }
   });
 
   group('--check', () {

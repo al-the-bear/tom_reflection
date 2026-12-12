@@ -21,6 +21,11 @@ const segReflector = SegReflector();
 /// The default value a class of another package names.
 const defaultName = 'anonymous';
 
+/// A default value in exponent form, named by another package: a constant
+/// must be written the same on every host (as Flutter's `Tolerance` once was
+/// not: `1e-3` on one host, `0.001` on another).
+const defaultTolerance = 1e-3;
+
 /// An annotation a method of another package carries.
 class Marker {
   const Marker(this.label);
@@ -40,4 +45,18 @@ class Base {
 @segReflector
 mixin class Greeting {
   String greet() => 'hi';
+}
+
+/// Constructor defaults in exponent form, as Flutter's `Tolerance` has them.
+@segReflector
+class Tolerance {
+  const Tolerance({
+    this.distance = 1e-3,
+    this.time = 1E-3,
+    this.velocity = defaultTolerance,
+  });
+
+  final double distance;
+  final double time;
+  final double velocity;
 }

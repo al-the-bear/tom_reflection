@@ -44,4 +44,22 @@ void report() {
     '${(mixedType.instanceMembers.keys.toList()..sort()).join(',')}',
   );
   print('other.id=${secondReflector.reflect(Other()).invoke('id', [])}');
+  final scaled = childType.declarations['scaled'] as MethodMirror;
+  print(
+    'child.scaled.defaults='
+    '${scaled.parameters.map((parameter) => parameter.defaultValue).join(',')}',
+  );
+  final toleranceType = segReflector.reflectType(Tolerance) as ClassMirror;
+  final constructor = toleranceType.declarations.values
+      .whereType<MethodMirror>()
+      .singleWhere((member) => member.isConstructor);
+  print(
+    'tolerance.defaults='
+    '${constructor.parameters.map((parameter) => parameter.defaultValue).join(',')}',
+  );
+  final tolerance = segReflector.reflect(toleranceType.newInstance('', []));
+  print(
+    'tolerance.values='
+    '${['distance', 'time', 'velocity'].map(tolerance.invokeGetter).join(',')}',
+  );
 }

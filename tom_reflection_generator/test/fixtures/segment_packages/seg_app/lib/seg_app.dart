@@ -20,6 +20,15 @@ class Child extends Base {
   List<String> tags = const [];
 
   Base self() => this;
+
+  /// Defaults in exponent form, one naming another package's constant.
+  double scaled({
+    double factor = 1e-3,
+    double limit = 2.5e10,
+    double tolerance = defaultTolerance,
+    double offset = -1e-3,
+    int steps = - -1,
+  }) => factor * limit * tolerance + offset * steps;
 }
 
 @segReflector

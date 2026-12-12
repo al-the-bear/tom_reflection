@@ -204,6 +204,17 @@ Future<String> _extractConstantCodeUntimed(
       return '$a $op $b';
     }
     
+    // --- Prefix Expressions (-a, !a, ~a) ---
+    // The operand goes through the helper, so a literal in it is written as
+    // everywhere else (`-1e-3` as `-0.001`); a space keeps `- -1` from
+    // becoming the decrement `--1`.
+    if (expression is PrefixExpression) {
+      String op = expression.operator.lexeme;
+      String operand = await helper(expression.operand);
+      String separator = operand.startsWith(op) ? ' ' : '';
+      return '$op$separator$operand';
+    }
+
     // --- Conditional Expressions (a ? b : c) ---
     if (expression is ConditionalExpression) {
       String condition = await helper(expression.condition);
@@ -272,6 +283,17 @@ Future<String> _extractConstantCodeUntimed(
     // import.
     if (expression is TypeLiteral) {
       return await typeAnnotationHelper(expression.type);
+    }
+
+    // --- Double Literals ---
+    // Written as their value (`0.001`, `1.5`, `1e+21`), not their source text
+    // (`1e-3`, `1.50`, `1e21`): an initializer read from an analyzer summary
+    // has only the value, so the source text made a library analysed from
+    // source and one read from a summary (the cache's state, which differs
+    // between hosts and runs) write different bytes. Other literals keep
+    // their text on both paths.
+    if (expression is DoubleLiteral && expression.value.isFinite) {
+      return expression.value.toString();
     }
 
     // --- Primitive Literals ---
