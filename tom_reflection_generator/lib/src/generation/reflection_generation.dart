@@ -262,6 +262,7 @@ class ReflectionGenerationResult {
     this.noFilesMatched = false,
     this.severeCount = 0,
     this.missingTargets = const [],
+    this.segmentUndeclaredImports = const {},
   });
 
   /// Number of files for which reflection was generated.
@@ -329,6 +330,12 @@ class ReflectionGenerationResult {
   final List<String> missingTargets;
 
   bool get hasMissingTargets => missingTargets.isNotEmpty;
+
+  /// The packages the package's reflection segment imports without declaring
+  /// them under `dependencies:`, each with the libraries imported from it
+  /// ([undeclaredSegmentImports]). Reported as a warning; the run does not
+  /// fail, but `dart pub publish` would refuse the package.
+  final Map<String, List<String>> segmentUndeclaredImports;
 }
 
 /// Runs the full reflection-generation pipeline for [targets] (files,
@@ -589,6 +596,7 @@ Future<ReflectionGenerationResult> _generateReflection(
           const [],
     );
 
+    var segmentUndeclaredImports = const <String, List<String>>{};
     if (options.segment) {
       index++;
       if (total > 1) print('  [$index/$total] reflection segment');
@@ -601,6 +609,7 @@ Future<ReflectionGenerationResult> _generateReflection(
         dryRun: dryRun,
         force: options.force,
       );
+      segmentUndeclaredImports = segment.undeclaredImports;
       switch (segment.outcome) {
         case ReflectionFileOutcome.generated:
           processedCount++;
@@ -688,6 +697,7 @@ Future<ReflectionGenerationResult> _generateReflection(
       staleFiles: staleFiles,
       wouldWriteFiles: wouldWriteFiles,
       severeCount: severeTotal(),
+      segmentUndeclaredImports: segmentUndeclaredImports,
     );
   } finally {
     resolver.dispose();
@@ -1446,8 +1456,56 @@ class ReflectionSegmentOutcome {
   /// The files that are stale (check mode) or would be written (dry run).
   final List<String> paths;
 
-  const ReflectionSegmentOutcome(this.outcome, [this.paths = const []]);
+  /// The packages the segment imports that its package does not declare
+  /// under `dependencies:`, each with the libraries imported from it
+  /// ([undeclaredSegmentImports]).
+  final Map<String, List<String>> undeclaredImports;
+
+  const ReflectionSegmentOutcome(
+    this.outcome, [
+    this.paths = const [],
+    this.undeclaredImports = const {},
+  ]);
 }
+
+/// The packages [segmentLibrary] imports that the package at [projectRoot]
+/// does not declare under `dependencies:` in its pubspec, each with the
+/// libraries imported from it, sorted.
+///
+/// A segment lives in `lib/`: an import of an undeclared package there is
+/// refused by `dart pub publish` and reported by `dart analyze`
+/// (`depend_on_referenced_packages`). The segment imports every library its
+/// mirrors name, so an annotation a dependency only re-exports (`meta`
+/// through Flutter) brings in a package the package never named.
+/// `dev_dependencies` do not count; the package itself and `dart:` libraries
+/// need no declaration.
+Map<String, List<String>> undeclaredSegmentImports(
+  String projectRoot,
+  String segmentLibrary,
+) {
+  final pubspec = File(p.join(projectRoot, 'pubspec.yaml'));
+  final yaml = pubspec.existsSync() ? loadYaml(pubspec.readAsStringSync()) : null;
+  final declared = <String>{
+    if (yaml is Map && yaml['name'] is String) yaml['name'] as String,
+    if (yaml is Map && yaml['dependencies'] is Map)
+      for (final name in (yaml['dependencies'] as Map).keys) '$name',
+  };
+  final undeclared = <String, Set<String>>{};
+  for (final match in _packageImport.allMatches(segmentLibrary)) {
+    final package = match.group(2)!;
+    if (declared.contains(package)) continue;
+    (undeclared[package] ??= <String>{}).add(match.group(1)!);
+  }
+  return {
+    for (final package in undeclared.keys.toList()..sort())
+      package: undeclared[package]!.toList()..sort(),
+  };
+}
+
+final _packageImport = RegExp(
+  r"^import '(package:([A-Za-z0-9_]+)/[^']*)'",
+  multiLine: true,
+);
 
 /// Where a package's reflection segment is written: `lib/src/` (shipped with
 /// the package, not its public API).
@@ -1555,6 +1613,17 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
       if (verbose) print('  Skipped segment: no reflection in $packageName');
       return const ReflectionSegmentOutcome(ReflectionFileOutcome.skipped);
     }
+    final undeclared = quiet
+        ? const <String, List<String>>{}
+        : undeclaredSegmentImports(projectRoot, generated.library);
+    undeclared.forEach((package, libraries) {
+      stderr.writeln(
+        '  WARNING: the reflection segment of $packageName imports '
+        '${libraries.join(', ')}, but $package is not among the dependencies '
+        'of $packageName: add $package to its pubspec\'s dependencies '
+        '(dart pub publish refuses an undeclared import under lib/).',
+      );
+    });
     final libraryPath = segmentLibraryPath(projectRoot, packageName);
     final manifestPath = segmentManifestPath(projectRoot, packageName);
     // The same code from another generator version: the library is byte for
@@ -1566,7 +1635,11 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
     if ((!force || checkOnly) &&
         _sameFile(libraryPath, generated.library) &&
         _sameManifest(manifestPath, generated.manifest)) {
-      return const ReflectionSegmentOutcome(ReflectionFileOutcome.upToDate);
+      return ReflectionSegmentOutcome(
+        ReflectionFileOutcome.upToDate,
+        const [],
+        undeclared,
+      );
     }
     final outputs = {
       libraryPath: generated.library,
@@ -1592,19 +1665,32 @@ Future<ReflectionSegmentOutcome> processReflectionSegment(
     ];
     final stale = pathsWith(ReflectionFileOutcome.stale);
     if (stale.isNotEmpty) {
-      return ReflectionSegmentOutcome(ReflectionFileOutcome.stale, stale);
+      return ReflectionSegmentOutcome(
+        ReflectionFileOutcome.stale,
+        stale,
+        undeclared,
+      );
     }
     final wouldWrite = pathsWith(ReflectionFileOutcome.wouldWrite);
     if (wouldWrite.isNotEmpty) {
       return ReflectionSegmentOutcome(
         ReflectionFileOutcome.wouldWrite,
         wouldWrite,
+        undeclared,
       );
     }
     if (outcomes.values.contains(ReflectionFileOutcome.generated)) {
-      return const ReflectionSegmentOutcome(ReflectionFileOutcome.generated);
+      return ReflectionSegmentOutcome(
+        ReflectionFileOutcome.generated,
+        const [],
+        undeclared,
+      );
     }
-    return const ReflectionSegmentOutcome(ReflectionFileOutcome.upToDate);
+    return ReflectionSegmentOutcome(
+      ReflectionFileOutcome.upToDate,
+      const [],
+      undeclared,
+    );
   } catch (e, stack) {
     stderr.writeln('  FAILED: the reflection segment of $packageName: $e');
     if (verbose) stderr.writeln(stack);

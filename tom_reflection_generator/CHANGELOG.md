@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.18.0
+
+### Added — a segment's import of an undeclared package is reported (reflection rgsegdeps1)
+
+- A reflection segment imports every library its mirrors name, also the
+  library of an annotation a dependency only re-exports (`meta` through
+  Flutter). An import of a package the pubspec does not declare under
+  `dependencies:` is refused by `dart pub publish` and reported by `dart
+  analyze`. Every run that generates or checks a segment now warns for each
+  such package, naming the libraries imported from it:
+  `WARNING: the reflection segment of <package> imports <libraries>, but <dep>
+  is not among the dependencies of <package>: add <dep> ...`. The run does not
+  fail.
+- `ReflectionGenerationResult.segmentUndeclaredImports` and
+  `ReflectionSegmentOutcome.undeclaredImports` carry them (package to
+  libraries); `undeclaredSegmentImports(projectRoot, segmentLibrary)` computes
+  them. `dev_dependencies` do not count; the package itself needs no
+  declaration.
+- `doc/reflection_generator.md` § The segment's imports and the package's
+  dependencies, user reference § 8.3; `test/segment_dependencies_test.dart`
+  (RGSEGDEP-1/2).
+
 ## 1.17.1
 
 ### Fixed — a generation run reports no STALE for a segment it regenerates (reflection reflfmt1)

@@ -282,8 +282,17 @@ With `reflection_segment: true` a run in a package also writes its
   identity, capabilities, classes and the foreign `Type`s it refers to.
 
 A reflector with `subtypeQuantifyCapability` or a global quantifier gets no
-segment. `--check` reports a stale or missing segment like a stale seed. The
-full description: `doc/reflection_generator.md` § Reflection Segments.
+segment. `--check` reports a stale or missing segment like a stale seed.
+
+A segment imports every library its mirrors name, also an annotation's library
+a dependency only re-exports. When it imports a package the pubspec does not
+declare under `dependencies:` (`dart pub publish` refuses that under `lib/`),
+the run warns, naming the package and the libraries, and goes on:
+`WARNING: the reflection segment of <package> imports package:meta/meta.dart,
+but meta is not among the dependencies of <package>: add meta to its pubspec's
+dependencies ...`. The run's result carries them
+(`segmentUndeclaredImports`). The full description:
+`doc/reflection_generator.md` § Reflection Segments.
 
 ### 8.4 Linked seeds
 
@@ -313,8 +322,9 @@ targets — and fails when either is stale or missing; without `--check`,
 `--segment-only` regenerates them. A package without `reflection_segment: true`
 fails `--segment-only` with "has no reflection segment" rather than passing.
 In the Tom workspace the staged publishing script
-(`_bin/publishing/publish_staged.sh`) runs this check, and requires both files
-committed, before it stages a package.
+(`_bin/publishing/publish_staged.sh`) runs this check, requires both files
+committed, and refuses a segment that imports an undeclared package (§ 8.3),
+before it stages a package.
 
 ### 8.6 Unchanged Output
 

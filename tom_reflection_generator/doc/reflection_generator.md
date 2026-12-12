@@ -240,6 +240,29 @@ time, so two runs write the same bytes, wherever the package is checked out.
 now, as it does for a seed: a stale or missing one is reported `STALE` and
 fails the run.
 
+### The segment's imports and the package's dependencies
+
+A segment is a library of its package's `lib/`, and it imports every library
+its mirrors name — also the library of an annotation the package only reaches
+through a dependency that re-exports it (`meta` through Flutter). An import of a
+package the pubspec does not declare under `dependencies:` is refused by
+`dart pub publish` and reported by `dart analyze`
+(`depend_on_referenced_packages`). Every run that generates or checks a segment
+compares its imports with the pubspec (the package itself needs no
+declaration, `dev_dependencies` do not count, `dart:` libraries are not
+packages) and warns for each package missing:
+
+```text
+  WARNING: the reflection segment of my_forms imports package:meta/meta.dart,
+  but meta is not among the dependencies of my_forms: add meta to its
+  pubspec's dependencies (dart pub publish refuses an undeclared import under
+  lib/).
+```
+
+The run does not fail; the run's result names the packages with the libraries
+imported from them (`ReflectionGenerationResult.segmentUndeclaredImports`).
+The remedy is the one the warning names: declare the package.
+
 ### How the output is laid out
 
 The generator lays out its output itself; no formatter runs. The reflection
@@ -304,7 +327,9 @@ them. A package without `reflection_segment: true` fails `--segment-only`
 ("has no reflection segment") instead of passing with nothing checked. In the
 Tom workspace, `_bin/publishing/publish_staged.sh` runs this check before it
 stages a package, and also requires both files to be committed, since the
-staged copy is built from the last commit.
+staged copy is built from the last commit; it refuses a package whose segment
+imports an undeclared package (see
+[the segment's imports](#the-segments-imports-and-the-packages-dependencies)).
 
 ### Linking a program
 
