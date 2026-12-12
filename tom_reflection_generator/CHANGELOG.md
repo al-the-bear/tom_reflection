@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+### Changed — the generator declares `--force`
+
+- `--force` / `-f` is declared (it was read from tom_build_base's global
+  `--force` without being declared). On tom_build_base 2.61.0 a tool refuses
+  an option it does not declare, and buildkit forwards its `--force` to
+  `:reflectiongenerator` only because it is declared (build_tom unkopt1,
+  RGOPT-1..2).
+
 ## 2.0.0
 
 ### Removed — the deprecated API (reflection reflmajor2)

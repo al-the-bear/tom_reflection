@@ -25,6 +25,16 @@ import '../version.versioner.dart';
 /// Note: `--package` deliberately has no `-p` abbreviation — `-p` is reserved
 /// by the standard `--project` traversal option.
 const reflectionGeneratorOptions = <OptionDefinition>[
+  // Parsed into CliArgs.force (buildkit forwards its --force to a nested
+  // tool that declares it); declared, since a tool on tom_build_base refuses
+  // an option it does not declare.
+  OptionDefinition.flag(
+    name: 'force',
+    abbr: 'f',
+    description:
+        'Rewrite every output, also one whose code is unchanged, and stamp '
+        'this generator\'s version into the segment manifests',
+  ),
   OptionDefinition.flag(
     name: 'all',
     description: 'Process directory targets recursively',
