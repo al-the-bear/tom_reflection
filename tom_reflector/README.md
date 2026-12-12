@@ -278,10 +278,33 @@ its own generator emitting `*.reflection.dart`.
 > rename and still say "tom_analyzer"/"tom_analyzer_model". Read those names as
 > the pre-rename identity of `tom_reflector`/`tom_reflector_model`.
 
+## Performance measurements
+
+`test/reflection/performance_test.dart` asserts nothing about time: each
+measurement is printed as a `[PERF] op=<name> ms=<n> [key=value ...]` line.
+Two tools turn the lines into something comparable:
+
+```bash
+dart run tool/perf_collect.dart [--label <name>]   # runs the tests, writes testlog/perf_<YYYYMMDD-HHMM>[-<label>].csv
+dart run tool/perf_compare.dart                   # the two newest runs: ratio per op, the ones that moved named
+dart run tool/perf_compare.dart <before.csv> <after.csv> [--tolerance 0.25] [--noise-floor 50] [--fail-on-regression]
+```
+
+- `perf_collect.dart` shows the test output as usual and keeps the `[PERF]`
+  lines with a header (host, Dart version, commit); `--from <log>` reads a saved
+  log instead of running the tests. `testlog/` is gitignored.
+- `perf_compare.dart` prints before, after and after/before per op and names
+  every op outside `1 ± tolerance` as SLOWER or faster; ops under the noise
+  floor in both runs, and extras that changed (`codeChars`), are shown as such.
+- Compare runs of **one machine**: the same op measures 40-70 % apart between
+  an isolated and a full-suite run on one host, and two back-to-back runs on
+  mbp already moved `analysis.repeat_x3` by 1.47x. A comparison of two hosts is
+  printed with a warning. Collect a few runs before trusting a single ratio.
+
 ## Status
 
-- **Version:** 1.0.0 (`publish_to: none`, internal workspace package).
-- **SDK:** Dart `^3.10.4`; `analyzer ^8`.
+- **Version:** 1.3.0 (`publish_to: none`, internal workspace package).
+- **SDK:** Dart `^3.10.4`; `analyzer ^14`.
 - **Modes:** legacy barrel + entry-point reachability, both implemented.
 - **CLI:** `reflector` standalone and `buildkit :reflector`, on `tom_build_base`
   navigation.

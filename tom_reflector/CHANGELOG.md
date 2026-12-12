@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — the [PERF] measurements are collected and compared (reflection sce58)
+
+- `tool/perf_collect.dart` runs the performance tests (or reads a saved log)
+  and writes their `[PERF]` lines to `testlog/perf_<YYYYMMDD-HHMM>[-<label>].csv`
+  with the host, Dart version and commit; `tool/perf_compare.dart` compares
+  two runs (the two newest by default), prints the ratio per op and names the
+  ops that moved beyond a tolerance; `--fail-on-regression` exits 1 on a
+  slower op. Tested in `test/tool/perf_records_test.dart`.
+
 ### Fixed — no machine path in generated code (reflection sce57)
 
 - `ReflectionGenerator` imported a library outside `lib/` (an entry point

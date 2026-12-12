@@ -21,8 +21,10 @@
 ///
 /// A perpetually-red performance test is worse than no performance test: it
 /// trains readers to discount red, and it costs the same triage on every
-/// baseline. So the durations are emitted as `[PERF]` lines for comparison
-/// across runs and machines, and the assertions that remain are the ones whose
+/// baseline. So the durations are emitted as `[PERF]` lines, collected with
+/// `tool/perf_collect.dart` and compared between runs of one machine with
+/// `tool/perf_compare.dart` (README § Performance measurements), and the
+/// assertions that remain are the ones whose
 /// outcome does not depend on ambient load — type counts, generated code size,
 /// characters per type.
 ///
@@ -41,7 +43,8 @@ import 'package:tom_reflector/src/reflection/generator/reflection_generator.dart
 ///
 /// `[PERF] op=<name> ms=<duration>` matches the shape the flutter corpus uses
 /// for its `[METRIC]` lines, so the same tooling habits apply: grep the run
-/// log, compare across machines, and look at trends rather than at a single
+/// log (`tool/perf_collect.dart` keeps the lines), compare runs of one machine
+/// (`tool/perf_compare.dart`), and look at trends rather than at a single
 /// number that a busy host can move by a factor of four.
 void reportPerf(String op, Duration elapsed, [Map<String, Object?> extra =
     const {}]) {
