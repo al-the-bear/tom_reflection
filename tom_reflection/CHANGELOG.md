@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.1
+
+### Fixed — the type mirror of a generic-typed field or parameter (reflection rtgen1)
+
+For a field or parameter whose type is a generic class (`Box<B> box`),
+`declaration.type` answered an instantiated generic class mirror whose
+`reflectedType` was `Type` (the runtime type of the `Type` object passed in),
+and `hasReflectedType` was true also without `reflectedTypeCapability`, its
+reflected type then being `Null`. The variable's type now takes the declared
+type itself: `reflectedType` is `Box<B>` (for `Box<B>?` the variable's reflected
+type), and without `reflectedTypeCapability` `hasReflectedType` is false.
+`reflectedTypeArguments` and `originalDeclaration` are unchanged.
+`GenericClassMirrorImpl.createInstantiatedGenericClassMirror`, which takes an
+instance, is unchanged; the variable path no longer goes through it.
+
 ## 1.2.0
 
 ### Added — one segment's data, looked at and replaced

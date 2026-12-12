@@ -1538,8 +1538,10 @@ class GenericClassMirrorImpl<T extends Object> extends ClassMirrorBase<T> {
     this._dynamicReflectedTypeIndex,
   );
 
-  /// [typeArgumentSource] is the segment whose `types` the
-  /// [reflectedTypeArgumentIndices] index; by default this class's own.
+  /// The instantiation [instance] is an object of: its `runtimeType` is the
+  /// mirror's reflected type. [typeArgumentSource] is the segment whose
+  /// `types` the [reflectedTypeArgumentIndices] index; by default this
+  /// class's own.
   InstantiatedGenericClassMirrorImpl<T> createInstantiatedGenericClassMirror(
     Object? instance,
     List<int>? reflectedTypeArgumentIndices, [
@@ -1554,6 +1556,24 @@ class GenericClassMirrorImpl<T extends Object> extends ClassMirrorBase<T> {
       typeArgumentSource,
     );
   }
+
+  /// The instantiation a declaration's type annotation names: [reflectedType]
+  /// is that type itself (`Box<B>` for a field `Box<B> box`), or null when the
+  /// reflector has no `reflectedTypeCapability`. Unlike
+  /// [createInstantiatedGenericClassMirror] it takes a `Type`, not an object
+  /// whose runtime type to read.
+  InstantiatedGenericClassMirrorImpl<T> _instantiationOfType(
+    Type? reflectedType,
+    List<int>? reflectedTypeArgumentIndices,
+    int descriptor,
+    ReflectorData typeArgumentSource,
+  ) => _createInstantiatedGenericClass<T>(
+    this,
+    reflectedType,
+    reflectedTypeArgumentIndices,
+    descriptor,
+    typeArgumentSource,
+  );
 
   @override
   List<TypeMirror> get typeArguments {
@@ -2891,13 +2911,12 @@ abstract class VariableMirrorBase extends _DataCaching
       if (typeMirror.isNullable != _isNullable ||
           typeMirror.isNonNullable != _isNonNullable) {
         if (_isGenericType) {
-          return (typeMirror as GenericClassMirrorImpl)
-              .createInstantiatedGenericClassMirror(
-                hasReflectedType ? reflectedType : null,
-                _reflectedTypeArguments,
-                _descriptor,
-                _data,
-              );
+          return (typeMirror as GenericClassMirrorImpl)._instantiationOfType(
+            hasReflectedType ? reflectedType : null,
+            _reflectedTypeArguments,
+            _descriptor,
+            _data,
+          );
         } else {
           var classMirror = typeMirror as NonGenericClassMirrorImpl;
           return NonGenericClassMirrorImpl(
@@ -2924,13 +2943,12 @@ abstract class VariableMirrorBase extends _DataCaching
         }
       } else {
         return _isGenericType
-            ? (typeMirror as GenericClassMirrorImpl)
-                  .createInstantiatedGenericClassMirror(
-                    hasReflectedType ? reflectedType : null,
-                    _reflectedTypeArguments,
-                    _descriptor,
-                    _data,
-                  )
+            ? (typeMirror as GenericClassMirrorImpl)._instantiationOfType(
+                hasReflectedType ? reflectedType : null,
+                _reflectedTypeArguments,
+                _descriptor,
+                _data,
+              )
             : typeMirror;
       }
     }
