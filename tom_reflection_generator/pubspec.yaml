@@ -37,7 +37,7 @@ dependencies:
   # Floor 0.15.0: the summary-cache stage run on a member of a pub workspace
   # resolves the workspace root's pubspec.lock instead of finding none and
   # generating without summaries.
-  tom_analyzer_shared: ">=0.15.0 <1.0.0"
+  tom_analyzer_shared: ">=0.16.0 <1.0.0"
   # tom_build_base provides the v2 tool framework (ToolRunner, ToolDefinition,
   # CommandExecutor) used to expose this generator as a single-command,
   # buildkit-nestable CLI tool.

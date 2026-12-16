@@ -202,7 +202,11 @@ run. Warnings a project can suppress (`WarningKind`): `badSuperclass`,
   the whole program and a change in a package regenerates its segment only.
 - **No formatter.** The generator lays out its output in one linear pass.
 - `--timings` prints where a run's time went, per phase and per origin of the
-  mirrored elements (own package, other `path` package, `hosted`, SDK).
+  mirrored elements (own package, other `path` package, `hosted`, SDK). Its
+  phase mechanics are tom_analyzer_shared's `PhaseTimings`
+  (`package:tom_analyzer_shared/phase_timings.dart`), shared with
+  tom_d4rt_generator; `lib/src/timing/generation_timings.dart` adds the
+  phases, the origins and their tables.
 
 ## Testing
 

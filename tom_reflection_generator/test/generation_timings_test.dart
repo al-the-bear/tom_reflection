@@ -140,7 +140,7 @@ void main() {
 
       final lookup = timings.lookups[TimingLookup.resolvedLibrary]!;
       expect(lookup.calls, 3);
-      expect(lookup.libraries, {'lib/a.dart', 'lib/b.dart'});
+      expect(lookup.keys, {'lib/a.dart', 'lib/b.dart'});
     });
   });
 

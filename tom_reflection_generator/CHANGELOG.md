@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed — `--timings` on tom_analyzer_shared's `PhaseTimings`
+
+- The phase mechanics of `--timings` (nested phases with self and inclusive
+  time, counted lookups, the phase table) are tom_analyzer_shared 0.16.0's
+  `PhaseTimings`, shared with tom_d4rt_generator; this generator keeps its
+  phases, its element origins, its mirror kinds and their tables. The report
+  and the generated output are unchanged. A lookup's distinct libraries are
+  `GenerationTimings.lookups[...].keys` (`CountStats`). The
+  tom_analyzer_shared floor moves to 0.16.0.
+
 ## 2.1.1
 
 ### Fixed — a segment using another package's generic annotation class links (reflection rfxseg1)

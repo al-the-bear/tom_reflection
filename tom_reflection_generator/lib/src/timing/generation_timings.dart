@@ -9,26 +9,25 @@
 /// mirrors (own package, other path package, hosted package, SDK).
 ///
 /// Off by default, and then free: every hook ([timedPhase], [timedPhaseSync],
-/// [timedElement], [countLookup]) first asks [GenerationTimings.current], which
-/// is null outside [GenerationTimings.run], and calls straight through. The
-/// generated output never depends on it.
+/// [timedElement], [countLookup]) calls straight through outside
+/// [GenerationTimings.run]. The generated output never depends on it.
 ///
-/// **Self time and inclusive time.** Phases nest (metadata extraction runs
-/// inside mirror generation, a resolved-library lookup inside metadata
-/// extraction). Each phase records its *self* time (elapsed minus the time of
-/// the phases nested in it) and its *inclusive* time (elapsed, counted once
-/// when a phase re-enters itself). Self times add up to the measured total,
-/// which is what makes the table a breakdown. The nesting is carried in zone
-/// values, not in a stack, so a phase started by a future that runs
-/// interleaved with another (the generator has `unawaited` calls) still finds
-/// its own parent.
+/// The phase mechanics — phases nested through zone values with self and
+/// inclusive time (a re-entered phase counted once), counted lookups, the
+/// phase table — are tom_analyzer_shared's [PhaseTimings], shared with
+/// tom_d4rt_generator's `--timings`. The phases, the element origins, the
+/// mirror kinds and their tables are this generator's.
 library;
 
 import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:tom_analyzer_shared/phase_timings.dart';
 import 'package:yaml/yaml.dart';
+
+export 'package:tom_analyzer_shared/phase_timings.dart'
+    show CountStats, PhaseStats, timedPhase, timedPhaseSync;
 
 /// Where a mirrored element is declared, relative to the project generating.
 enum ElementOrigin {
@@ -130,18 +129,6 @@ abstract final class TimingLookup {
   static const declarationAst = '_getDeclarationAst';
 }
 
-/// Accumulated time of one phase.
-class PhaseStats {
-  /// Number of times the phase was entered.
-  int calls = 0;
-
-  /// Microseconds spent in the phase itself, nested phases excluded.
-  int selfMicros = 0;
-
-  /// Microseconds from entering the outermost instance to leaving it.
-  int inclusiveMicros = 0;
-}
-
 /// Accumulated mirror generation of one [ElementOrigin].
 class OriginStats {
   /// Mirrors generated, per kind.
@@ -154,38 +141,8 @@ class OriginStats {
   int micros = 0;
 }
 
-/// Calls of one lookup and the libraries they asked for.
-class LookupStats {
-  /// Number of calls.
-  int calls = 0;
-
-  /// The distinct libraries asked for, by identifier.
-  final Set<String> libraries = {};
-}
-
-/// One entered phase; the zone value that gives nested phases their parent.
-class _Frame {
-  _Frame(this.name, this.parent);
-
-  final String name;
-  final _Frame? parent;
-
-  /// Microseconds of the phases nested directly in this one.
-  int childMicros = 0;
-
-  bool hasAncestorNamed(String phase) {
-    for (var frame = parent; frame != null; frame = frame.parent) {
-      if (frame.name == phase) return true;
-    }
-    return false;
-  }
-}
-
 /// Zone key of the active [GenerationTimings].
 final Object _timingsKey = Object();
-
-/// Zone key of the innermost entered phase.
-final Object _frameKey = Object();
 
 /// Zone key marking that an element's time is being measured already, so a
 /// nested element (a parameter inside a method) is not counted twice.
@@ -239,68 +196,39 @@ class GenerationTimings {
 
   final Map<String, String> _packageSources;
 
-  /// Phase statistics by phase name.
-  final Map<String, PhaseStats> phases = {};
+  final PhaseTimings _timings = PhaseTimings();
+
+  /// Phase statistics by phase name ([TimingPhase]).
+  Map<String, PhaseStats> get phases => _timings.phases;
 
   /// Mirror-generation statistics by origin.
   final Map<ElementOrigin, OriginStats> origins = {};
 
-  /// Lookup statistics by lookup name ([TimingLookup]).
-  final Map<String, LookupStats> lookups = {};
-
-  final Stopwatch _total = Stopwatch();
+  /// Lookup statistics by lookup name ([TimingLookup]): calls and the
+  /// distinct libraries asked for ([CountStats.keys]).
+  Map<String, CountStats> get lookups => _timings.counts;
 
   /// Microseconds from the start of [run] to its end (or to now, while it
   /// runs).
-  int get totalMicros => _total.elapsedMicroseconds;
+  int get totalMicros => _timings.totalMicros;
 
   /// Runs [body] with this collector active (see [current]).
-  Future<T> run<T>(Future<T> Function() body) async {
-    _total.start();
-    try {
-      return await runZoned(body, zoneValues: {_timingsKey: this});
-    } finally {
-      _total.stop();
-    }
-  }
+  Future<T> run<T>(Future<T> Function() body) =>
+      _timings.run(() => runZoned(body, zoneValues: {_timingsKey: this}));
 
   /// Measures [body] as phase [name].
-  Future<T> phase<T>(String name, Future<T> Function() body) async {
-    final frame = _Frame(name, Zone.current[_frameKey] as _Frame?);
-    final stopwatch = Stopwatch()..start();
-    try {
-      return await runZoned(body, zoneValues: {_frameKey: frame});
-    } finally {
-      _close(frame, stopwatch.elapsedMicroseconds);
-    }
-  }
+  Future<T> phase<T>(String name, Future<T> Function() body) =>
+      _timings.phase(name, body);
 
   /// Measures the synchronous [body] as phase [name].
-  T phaseSync<T>(String name, T Function() body) {
-    final frame = _Frame(name, Zone.current[_frameKey] as _Frame?);
-    final stopwatch = Stopwatch()..start();
-    try {
-      return runZoned(body, zoneValues: {_frameKey: frame});
-    } finally {
-      _close(frame, stopwatch.elapsedMicroseconds);
-    }
-  }
+  T phaseSync<T>(String name, T Function() body) =>
+      _timings.phaseSync(name, body);
 
   /// Records a phase [name] of [micros] that already ended, nested in the
   /// phase entered now. Used where a phase boundary is only visible from a
   /// callback (dependency resolution inside the summary cache stage).
-  void recordNestedPhase(String name, int micros) {
-    final parent = Zone.current[_frameKey] as _Frame?;
-    _close(_Frame(name, parent), micros);
-  }
-
-  void _close(_Frame frame, int elapsed) {
-    final stats = phases.putIfAbsent(frame.name, PhaseStats.new);
-    stats.calls++;
-    stats.selfMicros += elapsed - frame.childMicros;
-    if (!frame.hasAncestorNamed(frame.name)) stats.inclusiveMicros += elapsed;
-    frame.parent?.childMicros += elapsed;
-  }
+  void recordNestedPhase(String name, int micros) =>
+      _timings.recordNestedPhase(name, micros);
 
   /// Measures [body], the generation of one mirror of [kind] for an element
   /// declared in the library [libraryUri], and adds it to that origin.
@@ -325,11 +253,8 @@ class GenerationTimings {
   }
 
   /// Counts one call of [lookup] for the library [libraryId].
-  void count(String lookup, String libraryId) {
-    final stats = lookups.putIfAbsent(lookup, LookupStats.new);
-    stats.calls++;
-    stats.libraries.add(libraryId);
-  }
+  void count(String lookup, String libraryId) =>
+      _timings.count(lookup, libraryId);
 
   /// The origin of an element declared in the library at [uri].
   ElementOrigin originOf(Uri? uri) {
@@ -358,41 +283,10 @@ class GenerationTimings {
   /// counts.
   String report() {
     final total = totalMicros;
-    final out = StringBuffer()
-      ..writeln()
-      ..writeln('Reflection timings (--timings), total ${_s(total)} s')
-      ..writeln();
-
-    // Phases.
-    final names = [
-      ...TimingPhase.order.where(phases.containsKey),
-      ...phases.keys.where((name) => !TimingPhase.order.contains(name)),
-    ];
-    var selfSum = 0;
-    final phaseRows = <List<String>>[];
-    for (final name in names) {
-      final stats = phases[name]!;
-      selfSum += stats.selfMicros;
-      phaseRows.add([
-        name,
-        '${stats.calls}',
-        _s(stats.selfMicros),
-        _pct(stats.selfMicros, total),
-        _s(stats.inclusiveMicros),
-      ]);
-    }
-    phaseRows.add([
-      'unattributed',
-      '',
-      _s(total - selfSum),
-      _pct(total - selfSum, total),
-      '',
-    ]);
-    out.writeln(
-      _table(
-        ['Phase', 'Calls', 'Self s', 'Self %', 'Inclusive s'],
-        phaseRows,
-        rightAligned: {1, 2, 3, 4},
+    final out = StringBuffer(
+      _timings.report(
+        title: 'Reflection timings (--timings)',
+        order: TimingPhase.order,
       ),
     );
 
@@ -409,20 +303,20 @@ class GenerationTimings {
           '${stats.counts[MirrorKind.memberMirror]}',
           '${stats.counts[MirrorKind.parameterMirror]}',
           '${stats.counts[MirrorKind.typeVariableMirror]}',
-          _s(stats.micros),
-          _pct(stats.micros, elementTotal),
-          _pct(stats.micros, total),
+          PhaseTimings.formatSeconds(stats.micros),
+          PhaseTimings.formatPercent(stats.micros, elementTotal),
+          PhaseTimings.formatPercent(stats.micros, total),
         ]);
       }
       out
         ..writeln()
         ..writeln(
           'Mirror generation by origin of the element '
-          '(${_s(elementTotal)} s in element mirrors)',
+          '(${PhaseTimings.formatSeconds(elementTotal)} s in element mirrors)',
         )
         ..writeln()
         ..writeln(
-          _table(
+          PhaseTimings.formatTable(
             [
               'Origin',
               'Classes',
@@ -447,54 +341,13 @@ class GenerationTimings {
       for (final entry in lookups.entries) {
         out.writeln(
           '  ${entry.key}: ${entry.value.calls} call(s), '
-          '${entry.value.libraries.length} distinct librar'
-          '${entry.value.libraries.length == 1 ? 'y' : 'ies'}',
+          '${entry.value.keys.length} distinct librar'
+          '${entry.value.keys.length == 1 ? 'y' : 'ies'}',
         );
       }
     }
     return out.toString();
   }
-
-  static String _s(int micros) => (micros / 1e6).toStringAsFixed(2);
-
-  static String _pct(int part, int whole) =>
-      whole == 0 ? '' : '${(100 * part / whole).toStringAsFixed(1)} %';
-
-  static String _table(
-    List<String> header,
-    List<List<String>> rows, {
-    Set<int> rightAligned = const {},
-  }) {
-    final widths = [
-      for (var i = 0; i < header.length; i++)
-        [header[i], ...rows.map((r) => r[i])]
-            .map((cell) => cell.length)
-            .reduce((a, b) => a > b ? a : b),
-    ];
-    String line(List<String> cells) => [
-      for (var i = 0; i < cells.length; i++)
-        rightAligned.contains(i)
-            ? cells[i].padLeft(widths[i])
-            : cells[i].padRight(widths[i]),
-    ].join('  ').trimRight();
-    return [
-      line(header),
-      line([for (final w in widths) '-' * w]),
-      ...rows.map(line),
-    ].join('\n');
-  }
-}
-
-/// Measures [body] as phase [name] when timings are on; otherwise just runs it.
-Future<T> timedPhase<T>(String name, Future<T> Function() body) {
-  final timings = GenerationTimings.current;
-  return timings == null ? body() : timings.phase(name, body);
-}
-
-/// Synchronous [timedPhase].
-T timedPhaseSync<T>(String name, T Function() body) {
-  final timings = GenerationTimings.current;
-  return timings == null ? body() : timings.phaseSync(name, body);
 }
 
 /// Measures [body] as one mirror of [kind] for an element of the library at
@@ -509,6 +362,5 @@ Future<T> timedElement<T>(
 }
 
 /// Counts one call of [lookup] for [libraryId] when timings are on.
-void countLookup(String lookup, String libraryId) {
-  GenerationTimings.current?.count(lookup, libraryId);
-}
+void countLookup(String lookup, String libraryId) =>
+    timedCount(lookup, libraryId);

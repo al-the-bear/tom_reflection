@@ -83,9 +83,9 @@ void main() {
       final lookup = timings.lookups[TimingLookup.resolvedLibrary]!;
       final resolutions = timings.phases[TimingPhase.resolvedLibraryLookup]!;
       // The generator asks more than once per library ...
-      expect(lookup.calls, greaterThan(lookup.libraries.length));
+      expect(lookup.calls, greaterThan(lookup.keys.length));
       // ... and each library is resolved once.
-      expect(resolutions.calls, lookup.libraries.length);
+      expect(resolutions.calls, lookup.keys.length);
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );
