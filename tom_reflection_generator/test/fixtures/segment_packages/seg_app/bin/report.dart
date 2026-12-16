@@ -19,6 +19,8 @@ void report() {
   final who = childType.declarations['who'] as MethodMirror;
   print('child.who.default=${who.parameters.single.defaultValue}');
   print('child.who.metadata=${(who.metadata.single as Marker).label}');
+  final tagged = childType.declarations['tagged'] as MethodMirror;
+  print('child.tagged.metadata=${(tagged.metadata.single as Tagged).label}');
   print(
     'child.who.owner=${childType.instanceMembers['who']!.owner.simpleName}',
   );

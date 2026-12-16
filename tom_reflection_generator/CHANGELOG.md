@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.1
+
+### Fixed — a segment using another package's generic annotation class links (reflection rfxseg1)
+
+- A segment whose metadata names a generic class of another package
+  (`@TomEndpoint(...)`, `TomEndpoint<requestType, resultType>`) was stale in
+  every program linking it, also right after it was regenerated: the
+  manifest hashed the constructor as the code uses it, instantiated
+  (`TomEndpoint<Object, Object>(...)`), and the link check hashed it as
+  declared. Both now hash the declaration; regenerating a segment written by
+  an earlier version records the new hash. A change of the constructor
+  still makes the segment stale.
+
 ## 2.1.0
 
 ### Changed — the generator declares `--force`

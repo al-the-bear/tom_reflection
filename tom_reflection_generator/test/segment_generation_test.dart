@@ -226,6 +226,7 @@ void main() {
         contains('child.shared.owner=Base'),
         contains('child.who.default=anonymous'),
         contains('child.who.metadata=who'),
+        contains('child.tagged.metadata=tagged'),
         contains('mixed.greet=hi'),
         contains('mixed.hello=base'),
         contains('other.id=other'),
@@ -348,6 +349,56 @@ void main() {
         sha256.convert(utf8.encode(capabilities.join('\n'))).toString(),
       );
     });
+
+    // reflection rfxseg1: the segment refers to a generic annotation class of
+    // another package instantiated (`Tagged<dynamic>`); the link check finds
+    // it as declared (`Tagged<T>`). Hashed differently, the segment was stale
+    // in every program linking it, also right after regenerating it.
+    test('a generic annotation class of another package: the link is '
+        'current, and a change of its constructor makes it stale', () async {
+      final copy = Directory.systemTemp.createTempSync('segment_generic_');
+      try {
+        await setUpPackages(copy.path);
+        final copyBase = p.join(copy.path, 'seg_base');
+        final copyApp = p.join(copy.path, 'seg_app');
+        for (final project in [copyBase, copyApp]) {
+          expect((await generateSegment(project)).failedCount, 0);
+        }
+        final manifest = loadYaml(manifestOf(copyApp)) as YamlMap;
+        expect(
+          (manifest['foreignDeclarations'] as YamlMap).keys,
+          contains('constructor package:seg_base/seg_base.dart#Tagged'),
+        );
+        Future<ReflectionGenerationResult> linkSeed({bool check = false}) =>
+            generateReflection(
+              projectRoot: copyApp,
+              targets: [p.join(copyApp, 'bin', 'linked.dart')],
+              options: ReflectionGenerationOptions(checkOnly: check),
+            );
+        expect((await linkSeed()).failedCount, 0);
+        final current = await linkSeed(check: true);
+        expect(current.staleFiles, isEmpty);
+
+        final library = File(p.join(copyBase, 'lib', 'seg_base.dart'));
+        library.writeAsStringSync(
+          library.readAsStringSync().replaceFirst(
+            "const Tagged({this.label = ''});",
+            "const Tagged({this.label = '', this.weight = 0});\n\n"
+                '  final int weight;',
+          ),
+        );
+        // seg_app's own sources are unchanged: its segment is stale because
+        // the constructor it relies on changed.
+        final changed = await linkSeed(check: true);
+        expect(
+          changed.staleFiles,
+          contains('lib/src/seg_app.reflection_segment.dart'),
+          reason: '${changed.staleFiles}',
+        );
+      } finally {
+        copy.deleteSync(recursive: true);
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('a changed foreign constant changes the fingerprint', () async {
       final copy = Directory.systemTemp.createTempSync('segment_foreign_');

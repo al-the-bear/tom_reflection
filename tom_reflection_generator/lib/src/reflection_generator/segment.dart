@@ -281,10 +281,18 @@ String _mixinSignature(InterfaceElement mixin) {
 }
 
 /// What the segment relies on of a constant or a constructor of another
-/// package: its value or its signature.
+/// package: its value or its signature, as declared.
+///
+/// The writer meets a declaration as the code uses it: the constructor of a
+/// generic annotation class instantiated (`TomEndpoint<Object, Object>(...)`).
+/// The link check ([_foreignDeclarationHash]) finds it in its class, as
+/// declared (`TomEndpoint<requestType, resultType>(...)`). Both hash the
+/// declaration ([Element.baseElement]), or a segment using another package's
+/// generic class is stale in every program linking it.
 String _declarationSignature(Element element) {
+  element = element.baseElement;
   if (element is PropertyAccessorElement) {
-    element = element.variable;
+    element = element.variable.baseElement;
   }
   if (element is VariableElement) {
     return '${element.displayString()} = '

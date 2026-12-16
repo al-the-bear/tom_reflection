@@ -26,6 +26,16 @@ const defaultName = 'anonymous';
 /// not: `1e-3` on one host, `0.001` on another).
 const defaultTolerance = 1e-3;
 
+/// A generic annotation another package uses with an inferred type argument,
+/// as tom_core_server's `TomEndpoint<requestType, resultType>`: the segment
+/// refers to its constructor instantiated (`Tagged<dynamic>`), and must hash
+/// it as declared (`Tagged<T>`), as the link check does (reflection rfxseg1).
+class Tagged<T> {
+  const Tagged({this.label = ''});
+
+  final String label;
+}
+
 /// An annotation a method of another package carries.
 class Marker {
   const Marker(this.label);
