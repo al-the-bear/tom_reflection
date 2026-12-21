@@ -50,9 +50,9 @@ const _selfPath = 'test/artifact_portability_test.dart';
 /// Tracked paths exempt from the rule: only this file, for the reason given at
 /// [_selfPath].
 ///
-/// `tool/` is in scope like everything else. Its scripts find the workspace
-/// from their own location (`tool/workspace.dart`), so nothing there has a
-/// reason to name a machine — and a script that does cannot run anywhere else.
+/// `tool/` is in scope like everything else. Its scripts find what they read
+/// from their own location, so nothing there has a reason to name a machine —
+/// and a script that does cannot run anywhere else.
 bool _exempt(String relative) => p.posix.normalize(relative) == _selfPath;
 
 /// Binary files, where a path-shaped byte run means nothing.

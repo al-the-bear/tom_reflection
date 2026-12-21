@@ -60,7 +60,7 @@ reachable as `buildkit :reflector`.
 ## Two generation modes
 
 | Mode | Driven by | Use it when |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | **Legacy (barrel)** | a barrel file whose exports are all analyzed | you want reflection for *everything* a package exports. |
 | **Entry-point (reachability)** | entry points + include/exclude filters | you want precise control — reflect only what's reachable and wanted. |
 
@@ -115,7 +115,7 @@ tom_reflector:
 **Configuration reference (entry-point mode):**
 
 | Section | Key | Default | Purpose |
-| ------- | --- | ------- | ------- |
+| --- | --- | --- | --- |
 | top-level | `entry_points` | `[]` | Roots for reachability analysis. |
 | | `output` | *(derived)* | Output path; `.r.dart` appended automatically. |
 | | `include_private` | `false` | Include private members. |
@@ -143,7 +143,7 @@ compiled.
 **Options** (navigation flags like `-R`, `-s`, `-p` come from `tom_build_base`):
 
 | Option | Short | Default | Description |
-| ------ | ----- | ------- | ----------- |
+| --- | --- | --- | --- |
 | `--config=<path>` | `-c` | `buildkit.yaml` | Config file path. |
 | `--entry=<file>` | `-e` | | Entry point(s), repeatable/comma-separated — switches to entry-point mode. |
 | `--barrel=<path>` | | *(from config)* | Barrel for legacy mode (overrides config). |
@@ -229,7 +229,7 @@ bin/reflector.dart  → ToolRunner(reflectorTool)  → `reflector` / `buildkit :
 ### Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `AnalyzerRunner` | Entry point for **barrel** analysis (`analyzeBarrel`) → `AnalysisResult`. |
 | `AnalyzerContextBuilder` | Builds the analyzer `AnalysisContextCollection`. |
 | `BarrelAnalyzer` | Legacy barrel-export walking. |
@@ -269,8 +269,6 @@ its own generator emitting `*.reflection.dart`.
 - Analyzer usage & config reference: [`doc/analyzer_usage_guide.md`](doc/analyzer_usage_guide.md)
 - Implementation notes: [`doc/reflection_implementation.md`](doc/reflection_implementation.md)
 - Design record: [`doc/tom_analyzer_design.md`](doc/tom_analyzer_design.md)
-- Analyzer element API: generated on demand by `dart run tool/extract_analyzer_element_api.dart`,
-  which writes `analyzer_element_api.md` / `.json` under the workspace's `ztmp/tom_reflector/`
 
 ### Runnable samples (engine 2)
 
