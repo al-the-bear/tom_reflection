@@ -2658,7 +2658,7 @@ class _SubtypesFixedPoint extends FixedPoint<InterfaceElement> {
   /// Returns all the immediate subtypes of the given [classMirror].
   @override
   Future<Iterable<InterfaceElement>> successors(
-    final InterfaceElement interfaceElement,
+    InterfaceElement interfaceElement,
   ) async {
     Iterable<InterfaceElement>? interfaceElements = subtypes[interfaceElement];
     return _coverable(interfaceElements ?? <InterfaceElement>[]);

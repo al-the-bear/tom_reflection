@@ -5,14 +5,14 @@
 import 'dart:async';
 
 abstract class FixedPoint<T> {
-  Future<Iterable<T>> successors(final T element);
+  Future<Iterable<T>> successors(T element);
 
   /// Expands the given `initialSet` until a fixed point is reached.
   /// Uses [successors] on each element to find the expansion at each
   /// step, and terminates when the set has the closure property that
   /// every successor of an included element is itself included.
   /// Finally it also returns the expanded `initialSet`.
-  Future<Set<T>> expand(final Set<T> initialSet) async {
+  Future<Set<T>> expand(Set<T> initialSet) async {
     // Invariant: Every element that may have successors is in `workingSet`.
     Set<T> workingSet = initialSet;
     bool isNew(T element) => !initialSet.contains(element);
@@ -31,7 +31,7 @@ abstract class FixedPoint<T> {
 
   /// Expands the given `initialSet` a single time, adding the immediate
   /// [successors] to it. Then it returns the expanded `initialSet`.
-  Future<Set<T>> singleExpand(final Set<T> initialSet) async {
+  Future<Set<T>> singleExpand(Set<T> initialSet) async {
     var newSet = <T>{};
     Future<void> addSuccessors(T t) async =>
         (await successors(t)).forEach(newSet.add);

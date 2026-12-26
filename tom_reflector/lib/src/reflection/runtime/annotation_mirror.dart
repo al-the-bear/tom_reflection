@@ -44,8 +44,8 @@ class AnnotationMirror {
     this.positionalArguments = const [],
     this.namedArguments = const {},
     this.value,
-    required bool Function<T>() isType,
-  }) : _isType = isType;
+    required this._isType,
+  });
 
   /// Check if this annotation is of the given type.
   bool isType<T>() => _isType<T>();
