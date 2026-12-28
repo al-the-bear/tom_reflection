@@ -470,7 +470,8 @@ void main() {
             'run the suite. If an upgrade does NOT move a version, the cause '
             'is the other one — a constraint holding it, or unpublished work '
             'in the sibling working tree — and the fix is to raise or '
-            'publish, not to re-resolve.\n${offenders.join('\n')}',
+            'publish, not to re-resolve.\n${offenders.join('\n')}\n'
+            '${_lockRepairLines([root])}',
       );
     });
 
@@ -596,3 +597,13 @@ void main() {
     });
   });
 }
+
+/// The end of the FL-2 failure (build_tom lockrep5, root guideline
+/// `checks_and_scripts.md` § 3): a stale lock is a repair, not a todo.
+String _lockRepairLines(Iterable<Directory> repositories) => [
+  'A resolution the repair does not move is HELD: raise the constraint, or '
+      'add a held-back entry naming the todo that lifts it.',
+  for (final repository in repositories)
+    'repair: buildkit :locks --upgrade --path ${repository.path}; '
+        'do not file a todo',
+].join('\n');
