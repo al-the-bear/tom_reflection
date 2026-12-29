@@ -14,6 +14,7 @@ Guide to generating Dart reflection code using the Tom Reflector command-line to
 6. [Reflection Modes](#reflection-modes)
 7. [Navigation Options](#navigation-options)
 8. [Examples](#examples)
+9. [Related Tools](#related-tools)
 
 ---
 

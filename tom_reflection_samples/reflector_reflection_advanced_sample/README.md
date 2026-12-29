@@ -42,6 +42,7 @@ with it correctly.
 12. [What the generated reflection captures (and what it doesn't)](#12-what-the-generated-reflection-captures-and-what-it-doesnt)
 13. [The aggregator](#13-the-aggregator)
 14. [Where to go next](#14-where-to-go-next)
+15. [License](#license)
 
 ---
 

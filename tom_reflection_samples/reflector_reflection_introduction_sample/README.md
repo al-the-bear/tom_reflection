@@ -41,6 +41,7 @@ known to the calling code. This is the "use case: generating code" path.
 12. [The aggregator](#12-the-aggregator)
 13. [Engine 2's two modes, and engine 1](#13-engine-2s-two-modes-and-engine-1)
 14. [Where to go next](#14-where-to-go-next)
+15. [License](#license)
 
 ---
 

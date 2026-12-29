@@ -19,6 +19,7 @@ Guide to analyzing Dart code with `reflection_analyzer`, the analyzer command of
 6. [Navigation Options](#navigation-options)
 7. [Examples](#examples)
 8. [Output Formats](#output-formats)
+9. [Related Tools](#related-tools)
 
 ---
 

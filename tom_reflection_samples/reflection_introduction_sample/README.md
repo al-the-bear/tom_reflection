@@ -37,6 +37,7 @@ time and gated by *capabilities* so it stays small.
 12. [Regenerating after a change](#12-regenerating-after-a-change)
 13. [Common errors and what they mean](#13-common-errors-and-what-they-mean)
 14. [Where to go next](#14-where-to-go-next)
+15. [License](#license)
 
 ---
 

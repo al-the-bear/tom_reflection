@@ -36,6 +36,7 @@ the canonical "use case: JSON" for build-time reflection.
 11. [The aggregator](#11-the-aggregator)
 12. [Engine 2 vs engine 1 — when to reach for which](#12-engine-2-vs-engine-1--when-to-reach-for-which)
 13. [Where to go next](#13-where-to-go-next)
+14. [License](#license)
 
 ---
 

@@ -47,6 +47,7 @@ trade-off concrete with four scenarios:
 13. [Choosing a capability set](#13-choosing-a-capability-set)
 14. [Regenerating after a change](#14-regenerating-after-a-change)
 15. [Where to go next](#15-where-to-go-next)
+16. [License](#license)
 
 ---
 

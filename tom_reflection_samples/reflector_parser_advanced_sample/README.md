@@ -44,6 +44,7 @@ builder produces — assembled from *re-read* model data.
 11. [The aggregator](#11-the-aggregator)
 12. [Three reflection shapes — when to reach for which](#12-three-reflection-shapes--when-to-reach-for-which)
 13. [Where to go next](#13-where-to-go-next)
+14. [License](#license)
 
 ---
 
