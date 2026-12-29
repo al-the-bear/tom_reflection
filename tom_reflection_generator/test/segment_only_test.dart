@@ -1,5 +1,5 @@
 /// `--segment-only`: the check a package's reflection segment gets before the
-/// package is published (`_bin/publishing/publish_staged.sh` runs
+/// package is published (`buildkit :publish` runs
 /// `--check --segment-only`).
 ///
 /// Runs the command line in a copy of the `seg_base` fixture package

@@ -36,7 +36,7 @@
 //
 // MANY GUARDS, NOT ONE. A single workspace guard would need one exception list
 // spanning a dozen repos with no owner; each repo carries its own copy with its
-// own owner-named list. `_bin/check_frozen_locks.py tom_ai/reflection` is the
+// own owner-named list. `buildkit :locks --check --all --path tom_ai/reflection` is the
 // same question asked read-only from outside.
 //
 // ZERO NEW DEPENDENCIES, like the model: the lock is parsed by indentation,
