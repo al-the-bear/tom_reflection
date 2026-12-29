@@ -55,7 +55,7 @@ anything is analyzed.
 ### Command Line Options
 
 | Option | Description |
-| ------ | ----------- |
+| --- | --- |
 | `<files/patterns>` | Files, directories, or glob patterns to process |
 | `--all` | Process directories recursively |
 | `--help`, `-h` | Show help message |
@@ -169,7 +169,7 @@ in the `options` of the builder's entry. A run in the package
 (`buildkit :reflectiongenerator` or `reflectiongenerator`) then writes, besides its configured targets:
 
 | File | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `lib/src/<package>.reflection_segment.dart` | The segment library: `reflectionSegment` (per reflector its `ReflectorData`), `reflectionSegmentMemberSymbols` and `reflectionSegmentName`. It never calls `initializeReflection()`. |
 | `lib/src/<package>.reflection_segment.manifest.yaml` | The manifest: the segment's fingerprint. No library imports it, so it never reaches a binary. |
 
@@ -222,7 +222,7 @@ classes extending it. Registering the missing segment later is enough.
 ### The manifest
 
 | Key | What it records |
-| --- | --------------- |
+| --- | --- |
 | `formatVersion` | The manifest format (1). Raised only when an old reader could misread a new manifest. |
 | `package`, `segment` | The package and the segment library's path. |
 | `generatorVersion`, `runtimeVersion` | The version of the generator that last changed the segment's code (see [Unchanged output](#unchanged-output)) and the `tom_reflection` version the package resolves. |
@@ -325,7 +325,7 @@ checks the segment and its manifest only, not the package's configured targets
 or missing. `reflectiongenerator --segment-only` regenerates
 them. A package without `reflection_segment: true` fails `--segment-only`
 ("has no reflection segment") instead of passing with nothing checked. In the
-Tom workspace, `_bin/publishing/publish_staged.sh` runs this check before it
+Tom workspace, `buildkit :publish` runs this check before it
 stages a package, and also requires both files to be committed, since the
 staged copy is built from the last commit; it refuses a package whose segment
 imports an undeclared package (see
@@ -422,7 +422,7 @@ Each message opens with a diagnostic id in brackets. The ids that occur, and
 what each one means for the mirror:
 
 | Id | What was left out | Closable? |
-| -- | ----------------- | --------- |
+| --- | --- | --- |
 | `mixin_application.no_such_method` | A member the generator asks of a synthetic mixin application (`S with M`, its own `MixinApplication` element) that the element does not implement. Every member the generator uses is implemented (`thisType` included), so no run reports it; one that does names the member. | Yes: implement the member in `mixin_application.dart` (`test/mixin_application_test.dart` holds the applications to no SEVERE). |
 | `type.reflected_type_args.unsupported_nested` | `reflectedTypeArguments` for a type whose arguments contain a record or function type that names a type parameter (`(double, T)`, `T Function()`). A closed record or function type argument (`(double, int)`, `void Function()`, nested at any depth, with named fields and `required` named parameters) is reflected and not reported. | No: a type that names a type parameter cannot be written in the generated library, as a bare type parameter cannot. The message stays SEVERE. |
 | `constant.constructor.private` | A constant — typically a parameter's default value — built by a private constructor, e.g. Flutter's `const _UnspecifiedTextScaler()`. | No: the generated library cannot call a constructor private to another library. The mirror reports that parameter's default value as `null`. |
@@ -521,7 +521,7 @@ take 1.6 s.
 The generator supports standard glob patterns:
 
 | Pattern | Description |
-| ------- | ----------- |
+| --- | --- |
 | `*.dart` | All Dart files in current directory |
 | `**/*.dart` | All Dart files recursively |
 | `lib/**/*.dart` | All Dart files under lib |
@@ -546,7 +546,7 @@ tom_reflection_generator:
 ### Configuration Options
 
 | Option | Type | Description |
-| ------ | ---- | ----------- |
+| --- | --- | --- |
 | `generate_for` | List | Entry points or glob patterns to generate for |
 | `reflection_segment` | bool | Also write the package's reflection segment and manifest (see [Reflection Segments](#reflection-segments)) |
 | `package` | String | Reflection package whose annotations trigger generation (default `tom_reflection`) |
@@ -621,7 +621,7 @@ Their instance accessors are emitted as usual.
 Reflection capabilities control what metadata is generated:
 
 | Capability | Description |
-| ---------- | ----------- |
+| --- | --- |
 | `invokingCapability` | Method invocation |
 | `declarationsCapability` | Class/member declarations |
 | `instanceMembersCapability` | Instance field access |

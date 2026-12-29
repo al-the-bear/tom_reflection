@@ -43,7 +43,7 @@ same arguments.
 ### Options
 
 | Option | Short | Description |
-| -------- | ------- | ------------- |
+| --- | --- | --- |
 | `--all` | — | Process directories recursively |
 | `--package` | — | Reflection package name (default: `tom_reflection`) |
 | `--extension` | `-e` | Output file extension (default: `.reflection.dart`) |
@@ -93,7 +93,7 @@ configuration is the command without targets.
 ### Glob Pattern Examples
 
 | Pattern | Matches |
-| --------- | --------- |
+| --- | --- |
 | `*.dart` | Dart files in current directory |
 | `**/*.dart` | All Dart files recursively |
 | `lib/**/*.dart` | All Dart files under lib/ |
@@ -157,7 +157,7 @@ tom_reflection_generator:
 ```
 
 | Option | Type | Default | Description |
-| -------- | ------ | --------- | ------------- |
+| --- | --- | --- | --- |
 | `generate_for` | List\<String\> | — | Entry points or glob patterns for input files |
 | `reflection_segment` | bool | `false` | Also write the package's reflection segment (`lib/src/<package>.reflection_segment.dart`) and its manifest (§ 8.3) |
 | `package` | String | `tom_reflection` | Reflection package whose annotations trigger generation |
@@ -187,7 +187,7 @@ targets:
 ### 6.3 Command-Line Options
 
 | Option | Default | Description |
-| -------- | --------- | ------------- |
+| --- | --- | --- |
 | `--package` | `tom_reflection` | Reflection package name |
 | `--extension` | `.reflection.dart` | Output file extension |
 | `--useAllCapabilities` | `false` | Generate full reflection metadata |
@@ -220,7 +220,7 @@ class MyClass {
 ### 7.2 Common Annotations
 
 | Annotation | Description |
-| ------------ | ------------- |
+| --- | --- |
 | `@TomComponent()` | Mark class for reflection |
 | `@TomReflectable()` | Make class reflectable |
 | `@TomIgnore()` | Exclude from reflection |
@@ -321,8 +321,8 @@ checks only the segment and its manifest — not the package's configured
 targets — and fails when either is stale or missing; without `--check`,
 `--segment-only` regenerates them. A package without `reflection_segment: true`
 fails `--segment-only` with "has no reflection segment" rather than passing.
-In the Tom workspace the staged publishing script
-(`_bin/publishing/publish_staged.sh`) runs this check, requires both files
+In the Tom workspace the staged publishing command
+(`buildkit :publish`) runs this check, requires both files
 committed, and refuses a segment that imports an undeclared package (§ 8.3),
 before it stages a package.
 
@@ -403,7 +403,7 @@ buildkit runs the generator as a nested tool; see the buildkit user guide.
 ### Common Issues
 
 | Issue | Solution |
-| ----- | -------- |
+| --- | --- |
 | No output generated | Ensure class has `@TomComponent()` annotation |
 | Analyzer errors | Fix compilation errors in source first |
 | Missing pubspec.yaml | Run from project root directory |
