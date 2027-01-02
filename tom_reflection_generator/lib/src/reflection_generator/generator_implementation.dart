@@ -58,10 +58,10 @@ part 'utility_classes.dart';
 /// Logger for the reflection generator.
 final log = Logger('ReflectionGenerator');
 
-/// Specifiers for warnings that may be suppressed; `allWarnings` disables all
-/// warnings, and the remaining values are concerned with individual warnings.
-/// Remember to update the explanatory text in [_findSuppressWarnings] whenever
-/// this list is updated.
+/// Specifiers for warnings that may be suppressed, each by its environment
+/// variable in `mapEnvironmentToWarningKind` (`lib/reflection_generator.dart`;
+/// `REFLECTION_SUPPRESS_ALL_WARNINGS` suppresses every one). Update that map
+/// whenever this list is updated.
 enum WarningKind {
   badSuperclass,
   badNamePattern,
